@@ -9,7 +9,7 @@ Engine sound, turbo, supercharger, exhaust pops, flames and downshifts for GTA V
 
 **1,000+ real recordings measured** · **149 engine profiles** · **8 electric and hybrid profiles** · **5,784 sounds** · **17 switches**
 
-[**Download 1.0.0**](https://github.com/ywsav/redline-suite/releases/latest) · [Install](#install) · [What each part does](#what-each-part-does) · [How to set it off](#how-to-set-it-off) · [Car list](#engine-profiles)
+[**Download 1.0.0**](https://github.com/ywsav/redline-suite/releases/latest) · [**Join the Discord**](https://discord.gg/Pkmt8JjHfd) · [Install](#install) · [What each part does](#what-each-part-does) · [How to set it off](#how-to-set-it-off) · [Car list](#engine-profiles)
 
 </div>
 
@@ -139,6 +139,12 @@ Each profile is modeled on a real engine. The sounds are built from measurements
 - `scripts\Redline.luau`, `scripts\EngineTone.luau`, `scripts\Overrun.luau`
 - `scripts\EngineToneAudio` and `scripts\OverrunAudio`
 - `plugins\EngineToneMotion.asi`, `plugins\Spool.asi`, `plugins\Spool.ini`
+
+## Join the Discord
+
+**https://discord.gg/Pkmt8JjHfd**
+
+Get help, report bugs, request cars and see what's coming next for Redline and my other mods.
 
 ## Credits and license
 
