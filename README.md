@@ -7,9 +7,9 @@
 **Your build finally sounds like your build.**<br>
 Engine sound, turbo, supercharger, exhaust pops, flames and downshifts for GTA VI story mode. Tuned against real vehicles and driven by the parts on your car.
 
-**1,000+ real recordings measured** · **149 engine profiles** · **8 electric and hybrid profiles** · **5,784 sounds** · **17 switches**
+**149 engine profiles** · **8 electric and hybrid profiles** · **5,784 sounds** · **17 switches**
 
-[**Download 1.0.0**](https://github.com/ywsav/redline-suite/releases/latest) · [**Watch the showcase**](https://youtu.be/r12GhWq3ho4) · [**Join the Discord**](https://discord.gg/Pkmt8JjHfd) · [Install](#install) · [What each part does](#what-each-part-does) · [How to set it off](#how-to-set-it-off) · [Car list](#engine-profiles)
+[**Download**](https://github.com/ywsav/redline-suite/releases/latest) · [**Get the 1.0.1 update**](https://github.com/ywsav/redline-suite/releases/tag/v1.0.1) · [**Watch the showcase**](https://youtu.be/r12GhWq3ho4) · [**Join the Discord**](https://discord.gg/Pkmt8JjHfd) · [Install](#install) · [What each part does](#what-each-part-does) · [How to set it off](#how-to-set-it-off) · [Car list](#engine-profiles)
 
 </div>
 
@@ -43,7 +43,7 @@ Redline reads the parts fitted to your car. Change the build and the sound chang
 
 | Part | What it changes |
 |---|---|
-| **Top exhaust** | Turns on pops, flames, launch pops and rev-match blips. **Without it, none of these happen.** |
+| **Top exhaust** | Enables pops and flames, plus rev-match blips on supported vehicles. **Without it, none of these happen.** |
 | **Other exhausts** | Change the engine tone on many cars. |
 | **Engine upgrade** | Sets how hard the exhaust hits and how big the flames get. |
 | **Turbo** | Adds spool, whistle, blow-off and flutter. |
@@ -84,18 +84,43 @@ The handbrake is **Space** on keyboard, or **A** / **Cross** on a controller. Po
 
 **You need:** GTA VI build 1.0.2.1 in offline story mode, **VISE 0.9.x**, and about 520 MB of space.
 
-1. **Download** `Redline-1.0.0.zip` from [Releases](https://github.com/ywsav/redline-suite/releases/latest). The green Code button does not include the sounds.
+1. **Download** `Redline-1.0.0.zip` from the [1.0.0 release](https://github.com/ywsav/redline-suite/releases/tag/v1.0.0) and `Redline-1.0.1-update-only.zip` from the [1.0.1 release](https://github.com/ywsav/redline-suite/releases/tag/v1.0.1). The green Code button does not include the sounds.
 2. **Close the game.**
-3. **Copy** the `scripts` and `plugins` folders from the zip into your game runner's folder, next to the ones already there. Merge if Windows asks.
-4. **Start the game**, get in a car and press **Insert**. If you see **Redline**, it worked.
+3. **Copy** the `scripts` and `plugins` folders from the 1.0.0 zip into your game runner's folder, then do the same with the 1.0.1 update and choose **Replace**. For VODKA, that is the one with `vise.log` and its own `scripts` and `plugins` folders in it. Merge or replace if Windows asks.
+4. **Start the game** and look for **Redline** in one of the two places under [The menu](#the-menu). If you see it, it worked.
 
 Set up on VODKA and VIctory Bogdy 3.1.1. Other builds are untested.
 
 > Already using EngineTone, Overrun or Spool? Redline replaces all three, so do not run separate copies. If you changed `Spool.ini`, keep your own.
 
+### Already have 1.0.0?
+
+Download only [`Redline-1.0.1-update-only.zip`](https://github.com/ywsav/redline-suite/releases/tag/v1.0.1). It is a small file without the sounds. Close the game, copy its folders over your old ones and choose **Replace**. Your menu choices and `Spool.ini` are kept.
+
+## Hotfix 1.0.1
+
+- **Stuck window: removed.** The separate Redline window is gone. See [The menu](#the-menu).
+- **New route in the pause menu,** so you no longer need Insert to reach Redline.
+- **Map and pause:** car sounds now stop.
+- **Rev-match blips:** moved closer to your car.
+- **'90 Elegy flames:** placement now refreshes when you change exhausts. Verified with the Tuner Exhaust.
+
+## Coming next
+
+In the works, with no release date yet:
+
+- A reworked rev limiter
+- LED changes
+
+Found a bug, or still hear car sounds in the map or a blip off to one side? Tell me on [Discord](https://discord.gg/Pkmt8JjHfd).
+
 ## The menu
 
-Press **Insert** and open **Redline**. Everything starts on, changes apply live and your choices are saved.
+Open **Pause > VISE Plugins > Redline Suite** or **VISE > Extensions & Custom Menus > Redline Suite**. Both routes use the same saved choices. The pause route works without pressing Insert.
+
+On some controllers the shared VISE Plugins list may ignore movement, Select or Back. Use the arrow keys, Enter and Esc in that list. Inside Redline Suite use the D-pad or left stick to move, Cross/A to select and Circle/B to go back. Resume the game to save changes.
+
+Everything starts on and your choices are saved. The separate Redline window from 1.0.0 is gone.
 
 | Exhaust | Drivetrain | Forced induction |
 |---|---|---|
