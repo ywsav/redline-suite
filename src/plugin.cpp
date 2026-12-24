@@ -23,7 +23,7 @@
 
 #include "cars.hpp"
 
-#define SPOOL_VERSION "0.33-suite.1"
+#define SPOOL_VERSION "0.33-suite.2"
 
 namespace {
 using namespace spool;
@@ -49,6 +49,7 @@ struct State {
     vise::Host host{nullptr};
     vise_handle_t tick{}, modeSub{}, redSub{};
     std::atomic<unsigned> suite{31};
+    std::atomic<uint64_t> quietUntil{0};
     bool armed=false, hello=true, announce=true;
     uint64_t announced=0;
     std::atomic<uint64_t> lastMatch{0};
@@ -168,7 +169,8 @@ struct Player final : IXAudio2VoiceCallback, IXAudio2EngineCallback {
         const int before = mix.rev.events;
         // Keep checking age even if the shared lock was busy. The watchdog
         // covers menus which suspend all game ticks before we see the flags.
-        const bool mute = !mix.in.running || GetTickCount64()-lastUpdate >= 180;
+        const auto now=GetTickCount64();
+        const bool mute = !mix.in.running || lastUpdate<g.quietUntil.load(std::memory_order_acquire) || now-lastUpdate >= 180;
         mix.renderDevice(b, kFrames, mute);
         if (!mute && mix.rev.events > before && nextSource) {
             // Publish one compact timestamp. Host events stay on the script thread.
@@ -539,6 +541,11 @@ void VISE_CALL redline(void*,vise_str_view_t,vise_str_view_t data) {
     if(!data.data)return;
     std::string_view msg(data.data,data.len);
     if(msg.size()==8 && msg.front()=='"' && msg.back()=='"')msg=msg.substr(1,6);
+    if(msg=="P" || msg=="\"P\""){
+        g.quietUntil.store(GetTickCount64()+135,std::memory_order_release);
+        g.lastMatch.store(0);
+        return;
+    }
     if(msg.size()!=6 || msg[0]!='B')return;
     unsigned bits=0;
     for(unsigned i=0;i<5;i++){
@@ -565,7 +572,10 @@ void VISE_CALL on_tick(void*, double) {
     LARGE_INTEGER a, b, f;
     QueryPerformanceFrequency(&f);
     QueryPerformanceCounter(&a);
-    read_game();
+    if(GetTickCount64()<g.quietUntil.load(std::memory_order_acquire)){
+        silence();
+        g.lastMatch.store(0);
+    } else read_game();
     QueryPerformanceCounter(&b);
     const float ms = static_cast<float>(static_cast<double>(b.QuadPart - a.QuadPart) * 1000.0 / static_cast<double>(f.QuadPart));
     g.tick_worst = std::max(g.tick_worst, ms);
@@ -653,7 +663,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
     find_ini();
     g.set = read_settings();
     g.stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    g.suite.store(31);
+    g.quietUntil.store(0); g.suite.store(31);
     if(g.host.subscribe_event("redline.boost",redline,nullptr,&g.redSub)!=VISE_OK)
         logf(VISE_LOG_WARN,"Redline suite control link unavailable");
     if (g.host.subscribe_event("overrun.mode",arm_shifts,nullptr,&g.modeSub)!=VISE_OK)
