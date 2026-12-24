@@ -9,7 +9,7 @@ Engine sound, turbo, supercharger, exhaust pops, flames and downshifts for GTA V
 
 **149 engine profiles** · **8 electric and hybrid profiles** · **5,784 sounds** · **17 switches**
 
-[**Download**](https://github.com/ywsav/redline-suite/releases/latest) · [**Get the 1.0.1 update**](https://github.com/ywsav/redline-suite/releases/tag/v1.0.1) · [**Watch the showcase**](https://youtu.be/r12GhWq3ho4) · [**Join the Discord**](https://discord.gg/Pkmt8JjHfd) · [Install](#install) · [What each part does](#what-each-part-does) · [How to set it off](#how-to-set-it-off) · [Car list](#engine-profiles)
+[**Download**](https://github.com/ywsav/redline-suite/releases/latest) · [**Get the 1.0.2 update**](https://github.com/ywsav/redline-suite/releases/tag/v1.0.2) · [**Watch the showcase**](https://youtu.be/r12GhWq3ho4) · [**Join the Discord**](https://discord.gg/Pkmt8JjHfd) · [Install](#install) · [What each part does](#what-each-part-does) · [How to set it off](#how-to-set-it-off) · [Car list](#engine-profiles)
 
 </div>
 
@@ -84,26 +84,30 @@ The handbrake is **Space** on keyboard, or **A** / **Cross** on a controller. Po
 
 **You need:** GTA VI build 1.0.2.1 in offline story mode, **VISE 0.9.x**, and about 520 MB of space.
 
-1. **Download** `Redline-1.0.0.zip` from the [1.0.0 release](https://github.com/ywsav/redline-suite/releases/tag/v1.0.0) and `Redline-1.0.1-update-only.zip` from the [1.0.1 release](https://github.com/ywsav/redline-suite/releases/tag/v1.0.1). The green Code button does not include the sounds.
+1. **Download** `Redline-1.0.0.zip` from the [1.0.0 release](https://github.com/ywsav/redline-suite/releases/tag/v1.0.0) and `Redline-1.0.2-update-only.zip` from the [1.0.2 release](https://github.com/ywsav/redline-suite/releases/tag/v1.0.2). The green Code button does not include the sounds.
 2. **Close the game.**
-3. **Copy** the `scripts` and `plugins` folders from the 1.0.0 zip into your game runner's folder, then do the same with the 1.0.1 update and choose **Replace**. For VODKA, that is the one with `vise.log` and its own `scripts` and `plugins` folders in it. Merge or replace if Windows asks.
+3. **Copy** the `scripts` and `plugins` folders from the 1.0.0 zip into your game runner's folder, then do the same with the 1.0.2 update and choose **Replace**. For VODKA, that is the one with `vise.log` and its own `scripts` and `plugins` folders in it. Merge or replace if Windows asks.
 4. **Start the game** and look for **Redline** in one of the two places under [The menu](#the-menu). If you see it, it worked.
 
 Set up on VODKA and VIctory Bogdy 3.1.1. Other builds are untested.
 
 > Already using EngineTone, Overrun or Spool? Redline replaces all three, so do not run separate copies. If you changed `Spool.ini`, keep your own.
 
-### Already have 1.0.0?
+### Already have 1.0.0 or 1.0.1?
 
-Download only [`Redline-1.0.1-update-only.zip`](https://github.com/ywsav/redline-suite/releases/tag/v1.0.1). It is a small file without the sounds. Close the game, copy its folders over your old ones and choose **Replace**. Your menu choices and `Spool.ini` are kept.
+Download only [`Redline-1.0.2-update-only.zip`](https://github.com/ywsav/redline-suite/releases/tag/v1.0.2). It is a small file. Close the game, copy its folders over your old ones and choose **Replace**. Your menu choices and `Spool.ini` are kept.
 
-## Hotfix 1.0.1
+## Update 1.0.2
 
-- **Stuck window: removed.** The separate Redline window is gone. See [The menu](#the-menu).
-- **New route in the pause menu,** so you no longer need Insert to reach Redline.
-- **Map and pause:** car sounds now stop.
-- **Rev-match blips:** moved closer to your car.
-- **'90 Elegy flames:** placement now refreshes when you change exhausts. Verified with the Tuner Exhaust.
+- **Launch pops off:** fixed an extra pop when you released the handbrake before the throttle while parked.
+- **Upgraded '90 Elegy:** refined midrange and high-RPM growl.
+- **First-person boost:** a subtle sound change when a front door opens or glass is broken open.
+
+The menu still reads 1.0.1.
+
+## Earlier: 1.0.1
+
+The stuck Redline window was removed, Redline got a pause menu route, car sounds now stop in the map and pause, rev-match blips moved closer to your car, and '90 Elegy flame placement was fixed.
 
 ## Coming next
 
