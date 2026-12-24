@@ -990,6 +990,7 @@ if vise.events and vise.events.on and vise.events.emit then
 end
 local drivingPops,shiftPops,limiterPops=true,true,true
 local launchQuietUntil=0
+local pausedBySuite,releaseFirst=false,false
 local defaults={LAUNCH_POPS,FLAMES,TRAFFIC,AGGRESSIVE_DOWNSHIFTS}
 local function sampleMine(dt)
     if now >= mine.lookAt then
@@ -1050,6 +1051,12 @@ local function sampleMine(dt)
     end
     local gas = vise.input.is_down("W") and 1 or (vise.input.pad_axis("RT") or 0)
     local handbrake = (not LAUNCH_POPS or gas >= 0.5) and speed < 4 and read("PAD::IS_CONTROL_PRESSED", "i32,u32->b", 0, HANDBRAKE) == true
+    if releaseFirst then
+        if handbrake then return end
+        releaseFirst=false
+        mine.engine.lastLift=now
+        return
+    end
     -- Holding the controls through ignition must not bank launch time.
     -- Check an active launch on release too, so engine shutdown cannot fire the exit bang.
     if (handbrake or mine.engine.staged > 0 or rapidVoice) and
@@ -1327,8 +1334,33 @@ if vise.events and vise.events.on and vise.events.emit then
     end)
     pcall(vise.events.emit,"redline.request",true)
 end
+local function cutAudio()
+    releaseFirst=releaseFirst or mine.engine.staged>0 or rapidVoice~=nil
+    local rapid=rapidVoice
+    stopRapid()
+    for _,v in voices do
+        if v.id~=rapid and now<v.stop then pcall(vise.audio.stop,v.id) end
+    end
+    table.clear(voices) table.clear(queue) table.clear(pending)
+    watch,soundUntil=nil,now
+    mine.engine=newEngine(mine.engine.red)
+    mine.lookAt,mine.checkAt=0,0
+    for _,t in tuned do
+        t.v=nil
+        t.engine=newEngine(t.engine.red)
+    end
+end
+if vise.events and vise.events.on then
+    vise.events.on("redline.pause",function(value)
+        if type(value)~="boolean" or value==pausedBySuite then return end
+        pausedBySuite=value
+        if value then cutAudio() setMode(false) end
+    end)
+end
 vise.on_tick(function(dt)
-    if type(dt) ~= "number" or dt <= 0 then clearShift() return end
+    if pausedBySuite then return end
+    if type(dt) ~= "number" or dt <= 0 then cutAudio() return end
+    if dt > 0.50 then cutAudio() return end
     if dt > 0.16 then -- pause, loading or a long hitch: start clean
         watch = nil
         mine.engine.hist = {}
@@ -1351,4 +1383,4 @@ vise.on_tick(function(dt)
         report()
     end
 end)
-log("2.7-suite.1 ready | model and shop exhaust required for aggressive downshifts, anti-lag and pops")
+log("2.7-suite.2 ready | model and shop exhaust required for aggressive downshifts, anti-lag and pops")

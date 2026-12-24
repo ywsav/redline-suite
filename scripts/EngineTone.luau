@@ -650,7 +650,23 @@ local function suspend()
     candidateSignature = nil
     scanAt = now
 end
+local pausedBySuite=false
+local resumeSignature,resumeCar=nil,nil
+if vise.events and vise.events.on then
+    vise.events.on("redline.pause",function(value)
+        if type(value)~="boolean" or value==pausedBySuite then return end
+        pausedBySuite=value
+        if value then
+            resumeSignature,resumeCar=activeSignature,currentCar
+            suspend()
+        else
+            lastGameTime=nil
+            scanAt=now
+        end
+    end)
+end
 vise.on_tick(function(dt)
+    if pausedBySuite then return end
     if type(dt) ~= "number" or dt <= 0 then suspend() return end
     if (bindId ~= nil or startVoice or armed or moving) and input then
         local ok, pressed = pcall(pauseEdge)
@@ -770,7 +786,11 @@ vise.on_tick(function(dt)
     if activeInside ~= nil and inside ~= activeInside then delay = 0.09
     elseif inside and activeInside and (sig == profile.doorKey or sig == profile.glassKey
         or activeSignature == profile.doorKey or activeSignature == profile.glassKey) then delay = 0.30 end
+    if resumeSignature then
+        if sig==resumeSignature and resumeCar==car then delay=0 end
+        resumeSignature=nil
+    end
     if now - candidateSince < delay or now < retryAt or failed >= 3 then return end
     start(car, profile, inside, sig)
 end)
-log("0.24.0-suite.1 ready; 149 combustion, 8 electric routes; FR36, Demon, ZL1, Mustang GT, C8, Charger 392, Carrera S, M2, RC F, Huracan, Urus, R32 GT-R, Civic Type R, E63 S, X5 M, Viper, Aventador SV, RS3, RS5, CTS-V, Project 8, Cayman S, California, W212 E63, G63, Macan Turbo, IS300, E30 M3, AE86, Diablo, F512 M, Senna, SF90, C7, Cobra R, M6, Durango, 300C, Continental GT, Escalade ESV, Raptor, Eclipse, Aristo, S197, Carrera 3.2, Cullinan, A7, Zerouno, P530, Navigator L, Suburban, LTZ, Tundra, Silverado, Ram 1500, Wrangler JK, Charger RT, Divo W16, Dawn V12, GLS 550, Range Rover Sport 5.0, Impala SS LT1, Mustang 289, Sting Ray 327, Challenger 440, Accord J35, Bronco 2.7, Crown Victoria 4.6, Durango 5.9, RAV4 2.5, Daytona Coupe 289, Expedition 3.5, Taurus 3.5, Explorer Sport 3.5, Sport Trac 4.6, Crown Victoria 98, Nova 350, C10 350, Ram 5.9, C20 454, Explorer XLT 4.0, Crown Victoria 272, Panigale V4, Ninja ZX10R, Road King 107, YZ450F, Raptor 700, WR450F, Cummins 6.7, Power Stroke 6.7, Firebird 400, Trans Am 305, Chevelle 350, El Camino 350, 442 400, Javelin 401, Riviera 425, Continental 430, K10 350, Hilux 22R, Q45 VK45DE, Eclipse GT 6G75, Patrol TB42, F100 Y-block 272, Camry 3.0 1MZ-FE, Mark VIII 4.6, Reatta 3800, Seville STS 4.6, Ranchero 351C, F250 390 FE, Ranger 2.3, Eldorado 390, Eldorado 425, Fleetwood HT4100, Malibu 305, Express 5.7, CRX Si 1.5, Ram 5.9 12V, Sonic 1.4T, Jetta 1.4 TSI, Caravan 3.6, Skylark 3300, Impala 305, Scrambler 258, Cummins 5.9 CR, S10 2.8, Econoline 5.4, Express 6.0, Transit 3.5 EB, R nineT boxer, Mercury flathead, Deuce flathead, Comet 170, Bronco 302, H1 6.2 diesel, Baja 1600, Regal 2.0T, Kingswood 400, Stratus 2.7, Tradesman 318, Maxi 360, Cougar 289, F650 6.7, F250 6.7, Crew Chief 3.6, Transit 3.7, Buggy 1600, Mustang Baja 289, Southwind 454")
+log("0.24.0-suite.2 ready; 149 combustion, 8 electric routes; FR36, Demon, ZL1, Mustang GT, C8, Charger 392, Carrera S, M2, RC F, Huracan, Urus, R32 GT-R, Civic Type R, E63 S, X5 M, Viper, Aventador SV, RS3, RS5, CTS-V, Project 8, Cayman S, California, W212 E63, G63, Macan Turbo, IS300, E30 M3, AE86, Diablo, F512 M, Senna, SF90, C7, Cobra R, M6, Durango, 300C, Continental GT, Escalade ESV, Raptor, Eclipse, Aristo, S197, Carrera 3.2, Cullinan, A7, Zerouno, P530, Navigator L, Suburban, LTZ, Tundra, Silverado, Ram 1500, Wrangler JK, Charger RT, Divo W16, Dawn V12, GLS 550, Range Rover Sport 5.0, Impala SS LT1, Mustang 289, Sting Ray 327, Challenger 440, Accord J35, Bronco 2.7, Crown Victoria 4.6, Durango 5.9, RAV4 2.5, Daytona Coupe 289, Expedition 3.5, Taurus 3.5, Explorer Sport 3.5, Sport Trac 4.6, Crown Victoria 98, Nova 350, C10 350, Ram 5.9, C20 454, Explorer XLT 4.0, Crown Victoria 272, Panigale V4, Ninja ZX10R, Road King 107, YZ450F, Raptor 700, WR450F, Cummins 6.7, Power Stroke 6.7, Firebird 400, Trans Am 305, Chevelle 350, El Camino 350, 442 400, Javelin 401, Riviera 425, Continental 430, K10 350, Hilux 22R, Q45 VK45DE, Eclipse GT 6G75, Patrol TB42, F100 Y-block 272, Camry 3.0 1MZ-FE, Mark VIII 4.6, Reatta 3800, Seville STS 4.6, Ranchero 351C, F250 390 FE, Ranger 2.3, Eldorado 390, Eldorado 425, Fleetwood HT4100, Malibu 305, Express 5.7, CRX Si 1.5, Ram 5.9 12V, Sonic 1.4T, Jetta 1.4 TSI, Caravan 3.6, Skylark 3300, Impala 305, Scrambler 258, Cummins 5.9 CR, S10 2.8, Econoline 5.4, Express 6.0, Transit 3.5 EB, R nineT boxer, Mercury flathead, Deuce flathead, Comet 170, Bronco 302, H1 6.2 diesel, Baja 1600, Regal 2.0T, Kingswood 400, Stratus 2.7, Tradesman 318, Maxi 360, Cougar 289, F650 6.7, F250 6.7, Crew Chief 3.6, Transit 3.7, Buggy 1600, Mustang Baja 289, Southwind 454")

@@ -30,8 +30,43 @@ local function publish(bits)
     bus.emit("redline.options",bits)
     bus.emit("redline.boost","B"..bits:sub(10,14))
 end
-vise.on_tick(function()
+-- Latch once per transition, even when the host stops advancing game time.
+local suspended,previous,still,grace=false,nil,0,0
+local unsupported={}
+local function hit(fn,name)
+    if not fn or unsupported[name] then return false end
+    local ok,pressed=pcall(fn,name)
+    if not ok then unsupported[name]=true end
+    return ok and pressed==true
+end
+local function pauseStep(dt)
+    local input=vise.input
+    local native=vise.native
+    local elapsed=type(dt)=="number" and dt or 0
+    local edge=input and (hit(input.pad_just_pressed,"START") or hit(input.just_pressed,"ESCAPE") or hit(input.just_pressed,"ESC"))
+    grace=edge and .12 or math.max(0,grace-math.max(0,elapsed))
+    local halt=elapsed<=0 or grace>0
+    if native and native.available() then
+        local ok,flags=pcall(native.call,"MISC::_GET_PAUSE_STATE_FLAGS","->i32")
+        if ok and type(flags)=="number" and bit32.band(flags,3)~=0 then halt=true end
+        local valid,stamp=pcall(native.call,"0x582C0998B0981713","->i32")
+        if valid and type(stamp)=="number" and stamp~=0 and stamp==previous then
+            still+=math.max(0,elapsed)
+            halt=halt or still>=.08
+        else
+            previous,still=stamp,0
+        end
+    end
+    if halt~=suspended then
+        suspended=halt
+        if halt then pcall(bus.emit,"redline.boost","P") end
+        pcall(bus.emit,"redline.pause",halt)
+    end
+end
+vise.on_tick(function(dt)
+    if master then pauseStep(dt) end
     if not send then return end
+    if suspended then pcall(bus.emit,"redline.pause",true) end
     send=false
     local bits=master and flags or string.rep("0",#rows)
     if not pcall(publish,bits) then
@@ -50,7 +85,7 @@ vise.on_tick(function()
         vise.log("[Redline] "..status.." "..value)
     end
 end)
-vise.on_unload(function() pcall(publish,defaults) end)
+vise.on_unload(function() pcall(bus.emit,"redline.pause",false) pcall(publish,defaults) end)
 local function changed()
     send,save,status=true,true,"Applying..."
 end
@@ -77,5 +112,5 @@ local function body()
 end
 local size={w=355,h=685}
 vise.ui.on_menu(function() ui.window("Redline",body,size) end)
-vise.log("[Redline] Suite 1.0.0 ready - Insert > Redline")
+vise.log("[Redline] Suite 1.0.0 ready - Insert > Redline (pause guard 2)")
 
