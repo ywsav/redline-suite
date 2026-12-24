@@ -1,6 +1,6 @@
--- Redline Automotive Overhaul 1.0.0 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
+-- Redline Automotive Overhaul 1.0.1 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
 -- Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.txt.
--- Redline suite 1.0.0 only
+-- Redline suite 1.0.1 only
 -- Overrun 2.7 | Aggressive downshifts, anti-lag, pops and flames | VISE 0.9.7, game build 1.0.2.1
 -- Fit the top exhaust from one of this car's shops and it pops with its own engine: when you lift,
 -- on upshifts and downshifts, on the limiter, and with a few stray shots as the revs fall.
@@ -643,17 +643,19 @@ local TIP_BONES = {}
 for _, name in { "exhaust", "exhaust_1", "exhaust_2", "exhaust_3", "exhaust_4" } do
     table.insert(TIP_BONES, vise.joaat(name))
 end
-local fxReady, fxAsked = false, false
+local fxReady, fxAsked, fxCheck = false, -10, 0
 local ONE_BANG = { { 0, 1 } }
 local gain, baseline, badBursts = 1, nil, 0
 local queue = {} -- { at, car, scale, tips, i }
 local watch = nil -- { t, n, stop, flames } while a player burst is being timed
 local function assetReady()
-    if fxReady then return true end
+    if fxReady and now < fxCheck then return true end
+    fxReady = false
     if read("STREAMING::HAS_NAMED_PTFX_ASSET_LOADED", "u32->b", FX_ASSET) == true then
         fxReady = true
-    elseif not fxAsked then
-        fxAsked = true
+        fxCheck = now + 1
+    elseif now - fxAsked >= 1 then
+        fxAsked = now
         read("STREAMING::REQUEST_NAMED_PTFX_ASSET", "u32->", FX_ASSET)
     end
     return fxReady
@@ -669,6 +671,40 @@ local function findTips(car)
     end
     return tips
 end
+-- Resolve once per fitted exhaust, on the player only. The bone supplies
+-- lateral position and height. Only correct rear outlets near the rear plane.
+local function rearOutlets(car, model, tips)
+    if not model or #tips==0 or not buffer then return end
+    local lo,hi=buffer.create(32),buffer.create(32)
+    if not pcall(native.call, "MISC::GET_MODEL_DIMENSIONS", "u64,buf,buf->", model,lo,hi) then return end
+    local rear,width,bottom,roof
+    for _,stride in {4,8} do
+        local a,b=buffer.readf32(lo,stride),buffer.readf32(hi,stride)
+        local w=buffer.readf32(hi,0)-buffer.readf32(lo,0)
+        local z0,z1=buffer.readf32(lo,2*stride),buffer.readf32(hi,2*stride)
+        if a < -.7 and a > -6 and b > .5 and b < 6 and w > .4 and w < 4
+            and z1-z0 > .5 and z1-z0 < 5 then
+            rear,width,bottom,roof=a,w,z0,z1
+            break
+        end
+    end
+    if not rear then return end
+    local offsets={}
+    for _,idx in tips do
+        local wx,wy,wz=read("ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE","h,i32->v3",car,idx)
+        if type(wx)~="number" or type(wy)~="number" or type(wz)~="number"
+            or (wx==0 and wy==0 and wz==0) then continue end
+        local x,y,z=read("ENTITY::GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS","h,v3->v3",car,wx,wy,wz)
+        if type(x)~="number" or type(y)~="number" or type(z)~="number" then continue end
+        local inset=y-rear
+        if math.abs(x)<width*.49 and z>=bottom-.05 and z<bottom+(roof-bottom)*.6
+            and y<rear*.65 and inset<=.55 and (inset>.04 or (model==EXHAUST_MODEL[0x11B61978] and inset>=-.04)) then
+            offsets[idx]={x, rear-.06, z}
+        end
+    end
+    return offsets, rear
+end
+local sent, skipped, failed = 0,0,0
 local function runQueue()
     for k = #queue, 1, -1 do
         local f = queue[k]
@@ -676,14 +712,26 @@ local function runQueue()
             table.remove(queue, k)
             if now - f.at < 0.2 and alive(f.car) then
                 read("GRAPHICS::USE_PARTICLE_FX_ASSET", "u32->", FX_ASSET)
-                read("GRAPHICS::_START_PARTICLE_FX_NON_LOOPED_ON_ENTITY_BONE",
-                    "u32,h,i32,v3,v3,f32,b,b,b,b,i32->b",
-                    FX_FLAME, f.car, f.bone, 0, 0, 0, 0, 0, 0, f.scale, false, false, false, true, 0)
-            end
+                -- Both natives return a constant. Count calls, never claim visibility.
+                local p=f.offset
+                local ok
+                if p then
+                    ok=pcall(native.call,"GRAPHICS::_START_PARTICLE_FX_NON_LOOPED_ON_ENTITY",
+                        "u32,h,v3,v3,f32,b,b,b,b,i32->b", FX_FLAME,f.car,p[1],p[2],p[3],
+                        0,0,0,f.scale,false,false,false,true,0)
+                else
+                    ok=pcall(native.call,"GRAPHICS::_START_PARTICLE_FX_NON_LOOPED_ON_ENTITY_BONE",
+                        "u32,h,i32,v3,v3,f32,b,b,b,b,i32->b",
+                        FX_FLAME, f.car, f.bone, 0, 0, 0, 0, 0, 0, f.scale, false, false, false, true, 0)
+                end
+                if f.group~="traffic" then
+                    if ok then sent+=1 else failed+=1 end
+                end
+            elseif f.group~="traffic" then skipped+=1 end
         end
     end
 end
-local function addFlames(car, tips, voice, stage, kind, variant, size, group)
+local function addFlames(car, tips, voice, stage, kind, variant, size, group, offsets)
     if kind=="l" and not bigFlames then kind="m" end
     if not FLAMES or gain <= 0 or #tips == 0 or not assetReady() then return 0 end
     local list = kind == "l" and BANGS[voice][stage + 1][variant] or ONE_BANG
@@ -691,8 +739,9 @@ local function addFlames(car, tips, voice, stage, kind, variant, size, group)
     for _, bang in list do
         if count >= (FLAMES_PER[kind] or 0) then break end
         count += 1
+        local bone=tips[(count - 1) % #tips + 1]
         table.insert(queue, {
-            big = kind=="l", group = group or "traffic", at = now + bang[1], car = car, bone = tips[(count - 1) % #tips + 1], -- tips take turns
+            big = kind=="l", group = group or "traffic", at = now + bang[1], car = car, bone = bone, offset = offsets and offsets[bone],
             scale = FLAME_SIZE[stage + 1] * FLAME_SHARE[kind] * bang[2] * gain * size,
         })
     end
@@ -721,7 +770,7 @@ local function guard(dt)
         gain = math.min(1, gain * 1.08)
     end
     if cost > FLAME_COST_LIMIT or not w.quiet then
-        log(string.format("burst: %d flames, frame time %+.1f%% vs just before, flame size now %d%%%s",
+        log(string.format("burst: %d FX queued, frame time %+.1f%% vs just before, flame size now %d%%%s",
             w.flames, cost * 100, gain * 100, gain == 0 and " (off until restart)" or ""))
     end
 end
@@ -944,8 +993,17 @@ local function myPop(kind, pairedShift, cause)
     if kind == "r" then rapidVoice = id end
     bursts[kind] += 1
     if (FLAMES_PER[kind] or 0) == 0 or (kind == "d" and stage < 3) then return end
-    if mine.tipsFor ~= car then mine.tipsFor, mine.tips = car, findTips(car) end
-    local flames = addFlames(car, mine.tips, mine.voice, stage, kind, v, 1, group)
+    if not FLAMES or gain<=0 then return end
+    if mine.tipsFor~=car and now>=(mine.retryTips or 0) then
+        mine.tips=findTips(car)
+        mine.offsets,mine.rear=rearOutlets(car,mine.model,mine.tips)
+        if #mine.tips>0 then mine.tipsFor=car else mine.retryTips=now+1 end
+        local corrected=0
+        if mine.offsets then for _ in mine.offsets do corrected+=1 end end
+        log(string.format("FX model %s exhaust %08X: %d anchors, %d rear corrections, rear %.2f",
+            tostring(mine.model),mine.exhaust or 0,#mine.tips,corrected,mine.rear or 0))
+    end
+    local flames = addFlames(car, mine.tips, mine.voice, stage, kind, v, 1, group, mine.offsets)
     if kind == "l" and flames > 0 and not watch then
         loudLogged += 1
         watch = { t = 0, n = 0, stop = now + LENGTH[stage + 1], flames = flames, quiet = loudLogged > 5 }
@@ -998,6 +1056,7 @@ local function sampleMine(dt)
         local car = native.available() and myCar() or nil
         if car ~= mine.car then
             stopRapid()
+            mine.exhaust=nil
             mine.car, mine.engine, mine.checkAt = car, newEngine(6500), 0
             local model = car and read("ENTITY::GET_ENTITY_MODEL", "h->u64", car)
             mine.model = type(model) == "string" and string.upper(model) or nil
@@ -1015,6 +1074,11 @@ local function sampleMine(dt)
     if now >= mine.checkAt then -- follow the same half-second parts cadence as Spool
         mine.checkAt = now + 0.5
         local stage, exhaust, voice = stageOf(car, mine.model)
+        if mine.exhaust~=exhaust or mine.tipsFor and mine.tipsFor~=car then
+            mine.exhaust,mine.tipsFor,mine.offsets,mine.retryTips=exhaust,nil,nil,0
+            mine.tips={}
+            for i=#queue,1,-1 do if queue[i].group~="traffic" then table.remove(queue,i) end end
+        end
         local changed = stage ~= mine.stage or voice ~= mine.voice
         if mine.stage ~= nil and stage == nil then
             clearShift()
@@ -1282,9 +1346,9 @@ local function report()
             end
         end
     end
-    log(string.format("cost %.3f ms average, %.2f ms worst | yours: %d big flames, %d bursts, %d doubles, %d singles, %d launch runs (lift %d, upshift %d, downshift %d, limiter %d, overrun %d; redline %d) | traffic: %d cars checked, %d with their top exhaust, %d street cars, %d pops, top revs %d | slowest clip %.1f ms",
+    log(string.format("cost %.3f ms average, %.2f ms worst | yours: %d big triggers, %d bursts, %d doubles, %d singles, %d launch runs (lift %d, upshift %d, downshift %d, limiter %d, overrun %d; redline %d) | traffic: %d cars checked, %d with their top exhaust, %d street cars, %d pops, top revs %d | slowest clip %.1f ms | player FX calls %d, stale %d, errors %d",
         mean, worst, bursts.l, bursts.m, bursts.d, bursts.s, bursts.r, why.lift, why.upshift, why.downshift, why.limiter, why.overrun,
-        mine.engine.red // 1, checked, found, street, heard, topRevs // 1, slowest))
+        mine.engine.red // 1, checked, found, street, heard, topRevs // 1, slowest, sent, skipped, failed))
 end
 if vise.events and vise.events.on and vise.events.emit then
     vise.events.on("redline.options",function(bits)
@@ -1357,7 +1421,35 @@ if vise.events and vise.events.on then
         if value then cutAudio() setMode(false) end
     end)
 end
+-- A map can suspend the script thread between two ticks. Stop only our
+-- tracked VISE voices, once. Leave events, state reset and natives to tick.
+local heartbeat,stalled,lastWall=nil,false,nil
+local clock=vise.time and vise.time.clock
+if clock and vise.ui and vise.ui.on_hud then
+    pcall(vise.ui.on_hud,function()
+        if not heartbeat or stalled or pausedBySuite then return end
+        if not (rapidVoice or #voices>0 or #queue>0 or #pending>0 or mine.engine.staged>0 or mine.engine.shiftDue) then return end
+        if clock()-heartbeat<.40 then return end
+        stalled=true
+        for i=#voices,1,-1 do
+            local voice=voices[i]
+            local ok,removed=pcall(vise.audio.stop,voice.id)
+            if ok and removed~=false then
+                if voice.id==rapidVoice then releaseFirst=true rapidVoice=nil end
+                table.remove(voices,i)
+            end
+        end
+        if rapidVoice then releaseFirst=true stopRapid() end
+    end)
+end
 vise.on_tick(function(dt)
+    heartbeat=clock and clock()
+    if stalled or (heartbeat and lastWall and heartbeat-lastWall>=.40) then
+        stalled=false
+        cutAudio()
+        setMode(false)
+    end
+    lastWall=heartbeat
     if pausedBySuite then return end
     if type(dt) ~= "number" or dt <= 0 then cutAudio() return end
     if dt > 0.50 then cutAudio() return end
@@ -1383,4 +1475,4 @@ vise.on_tick(function(dt)
         report()
     end
 end)
-log("2.7-suite.2 ready | model and shop exhaust required for aggressive downshifts, anti-lag and pops")
+log("2.7-suite.4 ready | model and shop exhaust required for aggressive downshifts, anti-lag and pops")

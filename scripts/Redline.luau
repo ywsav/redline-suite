@@ -1,28 +1,27 @@
--- Redline Automotive Overhaul 1.0.0 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
+-- Redline Automotive Overhaul 1.0.1 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
 -- Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.txt.
--- Redline Suite 1.0.0 | VISE menu only. No extra driving inputs.
-local ui, bus, db = vise.ui, vise.events, vise.storage
-if not (ui and ui.on_menu and bus and bus.on and bus.emit) then
-    vise.log("[Redline] VISE menu or events unavailable. Component defaults active.")
+-- Redline Suite 1.0.1. Candidate 2. VISE Extensions and VISE Plugins share one settings owner. No window, cursor or key bindings.
+local bus,db=vise.events,vise.storage
+if not (bus and bus.on and bus.emit) then
+    vise.log("[Redline] Event bus unavailable. Component defaults active.")
     return
 end
-local key = "redline.suite.v1"
-local rows = {
+local key="redline.suite.v1"
+local rows={
     "Launch control pops", "Lift-off pops and anti-lag", "Exhaust flames", "Traffic pops",
     "Downshift rev-match blips", "Engine running sound", "Engine starts", "Lift and shift accents", "Electric motors",
     "Turbo whistle and spool", "Blow-off valve", "Supercharger whine", "Exhaust burble",
     "Turbo flutter", "Shift pops", "Rev limiter pops", "Big flames",
 }
-local groups = {[1]="Exhaust", [5]="Drivetrain", [10]="Forced induction"}
 local order={1,2,15,16,13,3,17,4,5,6,7,8,9,10,11,14,12}
-local defaults = string.rep("1",#rows)
-local flags,master = defaults,true
+local defaults,off=string.rep("1",#rows),string.rep("0",#rows)
+local flags,master=defaults,true
 local ok,saved=pcall(function() return db.get(key) end)
 if ok and type(saved)=="string" and #saved==#rows+2 and saved:match("^R[01]+$") then
     master=saved:sub(2,2)=="1"
     flags=saved:sub(3)
 end
-local send,save,status = true,false,"Changes apply automatically"
+local send,save=true,false
 local function refresh() send=true end
 bus.on("redline.request",refresh)
 bus.on("overrun.renderer",refresh)
@@ -30,7 +29,87 @@ local function publish(bits)
     bus.emit("redline.options",bits)
     bus.emit("redline.boost","B"..bits:sub(10,14))
 end
--- Latch once per transition, even when the host stops advancing game time.
+local function enabled(i)
+    if i==0 then return master end
+    return flags:sub(i,i)=="1"
+end
+local function change(i,on)
+    if type(on)~="boolean" or on==enabled(i) then return end
+    if i==0 then master=on else
+        flags=flags:sub(1,i-1)..(on and "1" or "0")..flags:sub(i+1)
+    end
+    send,save=true,true
+end
+local function restore()
+    flags,master,send,save=defaults,true,true,true
+end
+
+
+local bridge,page
+local initialized,changed=false,false
+local failures,retry=0,0
+local function snapshot()
+    return "R"..(master and "1" or "0")..flags
+end
+
+-- Only edited fields cross from the native Pause page. Keep other mods' events
+-- and any unrelated edits made through Extensions while paused intact.
+bus.on("redline.edit",function(mask)
+    if type(mask)~="string" or #mask~=#rows+1 or not mask:match("^[01.]+$") then return end
+    for i=0,#rows do
+        local v=mask:sub(i+1,i+1)
+        if v~="." then change(i,v=="1") end
+    end
+    changed,send=true,true
+end)
+
+-- The VISE library aggregates other add-ons and routes by unique menu id.
+local function extensions()
+    if not (vise.menu and vise.menu.sync and vise.menu.poll_cmd) then return false end
+    local lib=require("menu_bridge")
+    local candidate=lib.new()
+    if type(candidate._shared)~="table" then return false end
+    local p=candidate:add_menu("ywsav.redline","Redline Suite","Engine, exhaust, rev matching and boost")
+    p:add_toggle("master","Enable Redline","Keep individual choices when off.",master,function(v) change(0,v) end)
+    for _,i in order do
+        p:add_toggle("option"..i,rows[i],"",enabled(i),function(v) change(i,v) end)
+    end
+    p:add_action("reset","Restore defaults","Enable all Redline features.",function()
+        restore()
+        p:set_toggle("master",true)
+        for _,i in order do p:set_toggle("option"..i,true) end
+    end)
+    bridge,page=candidate,p
+    return candidate:sync(true)
+end
+
+local function mount()
+    initialized=true
+    local ok,result=pcall(extensions)
+    if ok and result then
+        vise.log("[Redline] VISE Extensions & Custom Menus > Redline Suite")
+    elseif bridge then
+        failures,retry=1,1
+        vise.log("[Redline] VISE Extensions busy. Retrying the existing page.")
+    else
+        vise.log("[Redline] Extensions unavailable. Keeping the pause link and saved choices.")
+    end
+end
+local function poll()
+    local cmd=bridge:poll()
+    if changed then
+        page:set_toggle("master",master)
+        for _,i in order do page:set_toggle("option"..i,enabled(i)) end
+        changed=false
+    end
+    if failures>0 or (cmd and cmd.menu_id==page.id) or bridge:is_dirty() then
+        assert(bridge:sync(true),"extension sync failed")
+        if failures>0 then vise.log("[Redline] VISE Extensions & Custom Menus > Redline Suite") end
+        failures=0
+    end
+end
+
+-- Read only. Let the game handle Escape and controller Start normally.
 local suspended,previous,still,grace=false,nil,0,0
 local unsupported={}
 local function hit(fn,name)
@@ -39,16 +118,20 @@ local function hit(fn,name)
     if not ok then unsupported[name]=true end
     return ok and pressed==true
 end
+local function announce()
+    pcall(bus.emit,"redline.boost",suspended and "H" or "R")
+    pcall(bus.emit,"redline.pause",suspended)
+end
 local function pauseStep(dt)
-    local input=vise.input
-    local native=vise.native
+    local input,native=vise.input,vise.native
     local elapsed=type(dt)=="number" and dt or 0
-    local edge=input and (hit(input.pad_just_pressed,"START") or hit(input.just_pressed,"ESCAPE") or hit(input.just_pressed,"ESC"))
-    grace=edge and .12 or math.max(0,grace-math.max(0,elapsed))
+    local edge=input and (hit(input.pad_just_pressed,"START") or hit(input.just_pressed,"ESCAPE")
+        or hit(input.pad_is_down,"START") or hit(input.is_down,"ESCAPE"))
+    grace=edge and .18 or math.max(0,grace-math.max(0,elapsed))
     local halt=elapsed<=0 or grace>0
     if native and native.available() then
-        local ok,flags=pcall(native.call,"MISC::_GET_PAUSE_STATE_FLAGS","->i32")
-        if ok and type(flags)=="number" and bit32.band(flags,3)~=0 then halt=true end
+        local ok,value=pcall(native.call,"MISC::_GET_PAUSE_STATE_FLAGS","->i32")
+        if ok and type(value)=="number" and bit32.band(value,3)~=0 then halt=true end
         local valid,stamp=pcall(native.call,"0x582C0998B0981713","->i32")
         if valid and type(stamp)=="number" and stamp~=0 and stamp==previous then
             still+=math.max(0,elapsed)
@@ -59,58 +142,43 @@ local function pauseStep(dt)
     end
     if halt~=suspended then
         suspended=halt
-        if halt then pcall(bus.emit,"redline.boost","P") end
-        pcall(bus.emit,"redline.pause",halt)
+        if not send then announce() end
     end
 end
 vise.on_tick(function(dt)
-    if master then pauseStep(dt) end
+    if master or suspended then pauseStep(dt) end
+    if not initialized then mount()
+    elseif bridge then
+        if retry>0 then
+            retry=math.max(0,retry-math.max(0,dt or 0))
+        elseif not pcall(poll) then
+            failures+=1
+            retry=failures
+            if failures>=4 then
+                bridge=nil
+                vise.log("[Redline] Extensions unavailable. Retaining choices and the pause link.")
+            end
+        end
+    end
     if not send then return end
-    if suspended then pcall(bus.emit,"redline.pause",true) end
     send=false
-    local bits=master and flags or string.rep("0",#rows)
-    if not pcall(publish,bits) then
-        status="Could not apply settings"
+    announce()
+    pcall(bus.emit,"redline.panel",snapshot())
+    if not pcall(publish,master and flags or off) then
         vise.log("[Redline] Settings event failed")
         return
     end
     if save then
         save=false
-        local value="R"..(master and "1" or "0")..flags
-        local written=pcall(function()
-            db.set(key,value)
-            assert(db.get(key)==value)
-        end)
-        status=written and "Saved" or "Applied for this session only"
-        vise.log("[Redline] "..status.." "..value)
+        local value=snapshot()
+        local written=pcall(function() db.set(key,value) assert(db.get(key)==value) end)
+        vise.log(written and "[Redline] Saved "..value or "[Redline] Applied for this session only")
     end
 end)
-vise.on_unload(function() pcall(bus.emit,"redline.pause",false) pcall(publish,defaults) end)
-local function changed()
-    send,save,status=true,true,"Applying..."
-end
-local function body()
-    local enabled=ui.checkbox("Enable Redline",master)
-    if type(enabled)=="boolean" and enabled~=master then master=enabled changed() end
-    if master then
-        for _,i in order do
-            local label=rows[i]
-            if groups[i] then ui.separator() ui.text(groups[i]) end
-            local old=flags:sub(i,i)=="1"
-            local value=ui.checkbox(label,old)
-            if type(value)=="boolean" and value~=old then
-                flags=flags:sub(1,i-1)..(value and "1" or "0")..flags:sub(i+1)
-                changed()
-            end
-        end
-    else
-        ui.text("Off. Your choices are kept.")
-    end
-    ui.separator()
-    if ui.button("Restore defaults") then flags,master=defaults,true changed() end
-    ui.text(status)
-end
-local size={w=355,h=685}
-vise.ui.on_menu(function() ui.window("Redline",body,size) end)
-vise.log("[Redline] Suite 1.0.0 ready - Insert > Redline (pause guard 2)")
-
+vise.on_unload(function(reason)
+    pcall(bus.emit,"redline.panel","U")
+    suspended=false
+    announce()
+    pcall(publish,defaults)
+end)
+vise.log("[Redline] Suite 1.0.1 ready (dual menu)")
