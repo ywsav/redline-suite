@@ -9,7 +9,7 @@ Engine sound, turbo, supercharger, exhaust pops, flames and downshifts for GTA V
 
 **149 engine profiles** · **8 electric and hybrid profiles** · **5,784 sounds** · **17 switches**
 
-[**Download**](https://github.com/ywsav/redline-suite/releases/latest) · [**Get the 1.0.2 update**](https://github.com/ywsav/redline-suite/releases/tag/v1.0.2) · [**Watch the showcase**](https://youtu.be/r12GhWq3ho4) · [**Join the Discord**](https://discord.gg/Pkmt8JjHfd) · [Install](#install) · [What each part does](#what-each-part-does) · [How to set it off](#how-to-set-it-off) · [Car list](#engine-profiles)
+[**Download**](https://github.com/ywsav/redline-suite/releases/latest) · [**Get the 1.0.3 update**](https://github.com/ywsav/redline-suite/releases/tag/v1.0.3) · [**Watch the showcase**](https://youtu.be/r12GhWq3ho4) · [**Join the Discord**](https://discord.gg/Pkmt8JjHfd) · [Install](#install) · [What each part does](#what-each-part-does) · [How to set it off](#how-to-set-it-off) · [Car list](#engine-profiles)
 
 </div>
 
@@ -84,26 +84,31 @@ The handbrake is **Space** on keyboard, or **A** / **Cross** on a controller. Po
 
 **You need:** GTA VI build 1.0.2.1 in offline story mode, **VISE 0.9.x**, and about 520 MB of space.
 
-1. **Download** `Redline-1.0.0.zip` from the [1.0.0 release](https://github.com/ywsav/redline-suite/releases/tag/v1.0.0) and `Redline-1.0.2-update-only.zip` from the [1.0.2 release](https://github.com/ywsav/redline-suite/releases/tag/v1.0.2). The green Code button does not include the sounds.
+1. **Download** `Redline-1.0.0.zip` from the [1.0.0 release](https://github.com/ywsav/redline-suite/releases/tag/v1.0.0) and both 1.0.3 update parts from the [1.0.3 release](https://github.com/ywsav/redline-suite/releases/tag/v1.0.3). The green Code button does not include the sounds.
 2. **Close the game.**
-3. **Copy** the `scripts` and `plugins` folders from the 1.0.0 zip into your game runner's folder, then do the same with the 1.0.2 update and choose **Replace**. For VODKA, that is the one with `vise.log` and its own `scripts` and `plugins` folders in it. Merge or replace if Windows asks.
+3. **Copy** the `scripts` and `plugins` folders from the 1.0.0 zip into your game runner's folder, then do the same with update part 1 and part 2 and choose **Replace**. For VODKA, that is the one with `vise.log` and its own `scripts` and `plugins` folders in it. Merge or replace if Windows asks.
 4. **Start the game** and look for **Redline** in one of the two places under [The menu](#the-menu). If you see it, it worked.
 
 Set up on VODKA and VIctory Bogdy 3.1.1. Other builds are untested.
 
 > Already using EngineTone, Overrun or Spool? Redline replaces all three, so do not run separate copies. If you changed `Spool.ini`, keep your own.
 
-### Already have 1.0.0 or 1.0.1?
+### Already have 1.0.0, 1.0.1 or 1.0.2?
 
-Download only [`Redline-1.0.2-update-only.zip`](https://github.com/ywsav/redline-suite/releases/tag/v1.0.2). It is a small file. Close the game, copy its folders over your old ones and choose **Replace**. Your menu choices and `Spool.ini` are kept.
+Download **both** `Redline-1.0.3-update-part1.zip` and `Redline-1.0.3-update-part2.zip`. Close the game, copy the folders from each over your old ones and choose **Replace**. Your menu choices and `Spool.ini` are kept.
 
-## Update 1.0.2
+## Update 1.0.3
 
-- **Launch pops off:** fixed an extra pop when you released the handbrake before the throttle while parked.
-- **Upgraded '90 Elegy:** refined midrange and high-RPM growl.
-- **First-person boost:** a subtle sound change when a front door opens or glass is broken open.
+- **Aventador SV, SF90 Stradale, McLaren Senna, Zerouno V10:** retuned running sound and rev-match blips.
+- **Diablo, Viper:** retuned rev-match blips.
+- **M6, California, RC F:** retuned high-RPM sound.
+- **Blips:** more variation, a softer edge and a short exhaust return under Exhaust burble.
 
 The menu still reads 1.0.1.
+
+## Earlier: 1.0.2
+
+Launch pops now stay off when switched off, the upgraded '90 Elegy got a refined growl, and first-person boost changes subtly with a front door open or glass broken open.
 
 ## Earlier: 1.0.1
 
