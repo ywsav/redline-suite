@@ -1,4 +1,4 @@
--- Redline Automotive Overhaul 1.0.1 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
+-- Redline Automotive Overhaul 1.0.2 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
 -- Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.txt.
 -- Redline suite 1.0.1 only
 -- Overrun 2.7 | Aggressive downshifts, anti-lag, pops and flames | VISE 0.9.7, game build 1.0.2.1
@@ -1055,6 +1055,7 @@ local function sampleMine(dt)
         mine.lookAt = now + 0.5
         local car = native.available() and myCar() or nil
         if car ~= mine.car then
+            launchQuietUntil,mine.mutedLaunchCar=0,nil
             stopRapid()
             mine.exhaust=nil
             mine.car, mine.engine, mine.checkAt = car, newEngine(6500), 0
@@ -1132,7 +1133,22 @@ local function sampleMine(dt)
     end
     -- Muting launch also bypasses limiter pops while staged. Clear the
     -- pedal history so releasing either control cannot cause a delayed shot.
-    if handbrake and not LAUNCH_POPS then launchQuietUntil=now+0.42 end
+    -- The handbrake can be released a frame (or seconds) before the pedal.
+    -- Keep the same parked pull quiet, then re-arm normal driving and free revs.
+    if not LAUNCH_POPS then
+        if handbrake then
+            if mine.mutedLaunchCar~=car and gas>=0.5 then
+                log("launch muted: handbrake + throttle")
+                mine.mutedLaunchCar=car
+            end
+            launchQuietUntil=now+0.42
+        elseif mine.mutedLaunchCar==car then
+            if speed>=4 or gas<=0.15 then
+                mine.mutedLaunchCar=nil
+            end
+            launchQuietUntil=now+0.42
+        end
+    end
     if not LAUNCH_POPS and now<launchQuietUntil then
         local e=mine.engine
         e.staged,e.sinceGas,e.limiter,e.tail,e.lastLift=0,9,0,0,now
@@ -1142,7 +1158,7 @@ local function sampleMine(dt)
         return
     end
     local kind, cause = engineStep(mine.engine, mine.stage, mine.voice, rpm, speed, gas, dt, handbrake, linked)
-    if kind == "stop" then
+    if kind == "stop" or (cause=="launch" and not LAUNCH_POPS) then
         stopRapid()
     elseif kind and (cause=="launch" or
         (drivingPops and (cause=="lift" or cause=="overrun")) or
@@ -1359,9 +1375,11 @@ if vise.events and vise.events.on and vise.events.emit then
         local flames=defaults[2] and enabled(3)
         local trafficOn=defaults[3] and enabled(4)
         local shifts=defaults[4] and enabled(5)
+        if launch then mine.mutedLaunchCar,launchQuietUntil=nil,0 end
         if not launch and LAUNCH_POPS then
             local e=mine.engine
             if e.staged>0 or rapidVoice then
+                mine.mutedLaunchCar=mine.car
                 launchQuietUntil=now+0.42
                 e.staged,e.sinceGas,e.tail,e.limiter,e.lastLift=0,9,0,0,now
                 table.clear(e.hist)
@@ -1395,6 +1413,10 @@ if vise.events and vise.events.on and vise.events.emit then
         if not flames then watch=nil end
         if not (pops or shiftPops or limiterPops or launch or trafficOn) then table.clear(warm) end
         LAUNCH_POPS,drivingPops,FLAMES,TRAFFIC,AGGRESSIVE_DOWNSHIFTS=launch,pops,flames,trafficOn,shifts
+        if mine.appliedOptions~=bits then
+            mine.appliedOptions=bits
+            log("applied launch="..tostring(LAUNCH_POPS).." lift="..tostring(drivingPops).." limiter="..tostring(limiterPops).." flags="..bits)
+        end
     end)
     pcall(vise.events.emit,"redline.request",true)
 end
@@ -1475,4 +1497,4 @@ vise.on_tick(function(dt)
         report()
     end
 end)
-log("2.7-suite.4 ready | model and shop exhaust required for aggressive downshifts, anti-lag and pops")
+log("2.7-suite.6 ready | model and shop exhaust required for aggressive downshifts, anti-lag and pops")
