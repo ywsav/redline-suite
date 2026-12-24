@@ -1,53 +1,151 @@
-# Redline Automotive Overhaul 1.0.0
+<div align="center">
 
 ![Redline Automotive Overhaul](images/1-banner.jpg)
 
-Engine sound, turbo and supercharger sound, exhaust pops, flames and rev-matched downshifts for GTA VI story mode. One install, one menu.
+# Redline Automotive Overhaul
+
+**Your build finally sounds like your build.**<br>
+Engine sound, turbo, supercharger, exhaust pops, flames and downshifts for GTA VI story mode. Tuned against real vehicles and driven by the parts on your car.
+
+**1,000+ real recordings measured** · **149 engine profiles** · **8 electric and hybrid profiles** · **5,784 sounds** · **17 switches**
+
+[**Download 1.0.0**](https://github.com/ywsav/redline-suite/releases/latest) · [Install](#install) · [What each part does](#what-each-part-does) · [How to set it off](#how-to-set-it-off) · [Car list](#engine-profiles)
+
+</div>
+
+## Built on real numbers
+
+- **1,000+ recordings of real vehicles measured.** More than 270 of them shaped the final sounds.
+- **From single-cylinders to a W16.** Cylinder layout and firing pattern are modeled. A cross-plane V8, a flat-six and an inline-four do not fire the same way, so they are not built the same way.
+- **Start-ups, idles and shifts are matched too,** not only the sound at full throttle.
+- **It reacts to your driving.** Revs, throttle, exhaust heat, gear changes and camera view all change what you hear.
+- **It reacts to your build.** Fit a part and the car sounds different.
+
+![Built on real numbers](images/9-real-numbers.jpg)
 
 ## What it does
-- **Engine sound:** 149 engine profiles and 8 electric profiles for the car you drive, with starts, idle, load and lift-off. Quieter and muffled inside the cabin.
-- **Turbo and supercharger:** spool, whistle, blow-off, flutter and blower whine, based on the parts fitted to the car.
-- **Exhaust:** pops on lift-off, shifts and the rev limiter, with flames and the occasional big one. Your engine upgrade sets how hard it hits.
-- **Launch pops:** stop, hold the handbrake and rev.
-- **Downshifts:** rev-match blips on aggressive downshifts.
-- **Traffic:** tuned traffic cars can pop too.
 
-Pops, flames and rev-match blips need the top exhaust from one of the car's shops.
+| | |
+|---|---|
+| **Engine sound** | A profile for each supported car, with its own start-up, idle, pull and lift-off. Muffled in the cabin, open outside. |
+| **Turbo** | Spool, whistle, blow-off and lift-off flutter. |
+| **Supercharger** | Mechanical blower whine that climbs with the revs. |
+| **Exhaust** | Pops and bursts on lift-off, shifts and the rev limiter, with flames out of the tips. Four-cylinders, sixes and V8s each have their own pop. |
+| **Launch pops** | Rapid fire while you hold the handbrake and rev. |
+| **Downshifts** | Rev-match blips as the car drops gears. |
+| **Traffic** | Cars around you with the right exhaust pop too. |
 
-## Menu
-Press **Insert** and open **Redline**. There are 17 switches plus a master switch and Restore defaults. Everything is on by default and your choices are saved.
+![Side view of a launch flame](images/2-flames-side.jpg)
 
-## Requirements
-- GTA VI build 1.0.2.1, offline story mode
-- VISE 0.9.x
-- About 520 MB of free space
+## What each part does
+
+Redline reads the parts fitted to your car. Change the build and the sound changes with it.
+
+| Part | What it changes |
+|---|---|
+| **Top exhaust** | Turns on pops, flames, launch pops and rev-match blips. **Without it, none of these happen.** |
+| **Other exhausts** | Change the engine tone on many cars. |
+| **Engine upgrade** | Sets how hard the exhaust hits and how big the flames get. |
+| **Turbo** | Adds spool, whistle, blow-off and flutter. |
+| **Supercharger or hood blower** | Adds blower whine. |
+
+### Engine upgrade levels
+
+| Level | Pop strength | Flames | Rev limiter |
+|---|---|---|---|
+| Stock | 55% | Small | Single pops |
+| 1 | 65% | Small | Single pops |
+| 2 | 80% | **Big flames start** | **Full bursts** |
+| 3 | 90% | Bigger | Full bursts |
+| 4 | 100% | **Biggest** | Full bursts |
+
+> **For the full experience:** top exhaust + engine level 4 + a turbo or supercharger.
+
+![Engine bay with the hood open](images/4-engine-bay.jpg)
+
+## How to set it off
+
+Fit the **top exhaust** first. Flutter only needs a turbo.
+
+| You want | Do this |
+|---|---|
+| **Pops** | Rev high, then lift off the gas. |
+| **Launch pops** | Stop, hold the handbrake and rev. |
+| **The big flame** | Engine level 2 or higher. Drive hard for a few seconds, then lift off fully. |
+| **Limiter bursts** | Hold the gas at the rev limiter. |
+| **Rev-match blip** | Slow down from speed and let the car drop a gear. |
+| **Turbo flutter** | Build boost, then lift off. |
+
+The handbrake is **Space** on keyboard, or **A** / **Cross** on a controller. Pops are spaced out on purpose, so not every lift will fire one.
+
+![Black G35 from the back, idling](images/6-g35.jpg)
+
+## Install
+
+**You need:** GTA VI build 1.0.2.1 in offline story mode, **VISE 0.9.x**, and about 520 MB of space.
+
+1. **Download** `Redline-1.0.0.zip` from [Releases](https://github.com/ywsav/redline-suite/releases/latest). The green Code button does not include the sounds.
+2. **Close the game.**
+3. **Copy** the `scripts` and `plugins` folders from the zip into your game runner's folder, next to the ones already there. Merge if Windows asks.
+4. **Start the game**, get in a car and press **Insert**. If you see **Redline**, it worked.
 
 Set up on VODKA and VIctory Bogdy 3.1.1. Other builds are untested.
 
-## Install
-Download `Redline-1.0.0.zip` from Releases. The repo alone does not include the sounds or plugins.
+> Already using EngineTone, Overrun or Spool? Redline replaces all three, so do not run separate copies. If you changed `Spool.ini`, keep your own.
 
-1. Close the game.
-2. Copy the `scripts` and `plugins` folders into the folder that holds your runner, next to the `scripts` and `plugins` folders already there.
-3. If you already use Spool and changed `Spool.ini`, keep your own copy.
-4. Start the game.
+## The menu
 
-## Remove
-Close the game, then delete:
+Press **Insert** and open **Redline**. Everything starts on, changes apply live and your choices are saved.
+
+| Exhaust | Drivetrain | Forced induction |
+|---|---|---|
+| Launch control pops | Downshift rev-match blips | Turbo whistle and spool |
+| Lift-off pops and anti-lag | Engine running sound | Blow-off valve |
+| Shift pops | Engine starts | Turbo flutter |
+| Rev limiter pops | Lift and shift accents | Supercharger whine |
+| Exhaust burble | Electric motors | |
+| Exhaust flames | | |
+| Big flames | | |
+| Traffic pops | | |
+
+There is also one switch for the whole mod, and **Restore defaults**.
+
+![Blue convertible parked at night](images/5-carrera.jpg)
+
+## Engine profiles
+
+Each profile is modeled on a real engine. The sounds are built from measurements, not copied from recordings, and this mod is not connected to any car maker.
+
+<details>
+<summary><b>See all 149</b></summary>
+
+300C 5.7 · 442 400 · 718 Cayman S · A7 55 TFSI · Accord J35 · AE86 4A-GE · Aristo V300 · Aventador SV · Baja 1600 · Bronco 2.7 · Bronco 302 · Buggy 1600 · C10 350 · C20 454 · C7 Stingray · C8 · California 4.3 · Camry 3.0 1MZ-FE · Caravan 3.6 · Carrera 3.2 · Carrera S · Challenger 440 · Charger 392 · Charger RT 5.7 · Chevelle 350 · Civic Type R · Comet 170 · Continental 430 · Continental GT W12 · Cougar 289 · Crew Chief 3.6 · Crown Victoria 272 · Crown Victoria 4.6 · Crown Victoria 98 · CRX Si 1.5 · CTS-V · Cullinan · Cummins 5.9 CR · Cummins 6.7 · Dawn V12 · Daytona Coupe 289 · Demon · Deuce flathead · Diablo 5.7 · Divo W16 · Durango 5.9 · Durango SRT 392 · E63 AMG W212 · E63 S · Eclipse GS-T · Eclipse GT 6G75 · Econoline 5.4 · El Camino 350 · Eldorado 390 · Eldorado 425 · Escalade ESV · Expedition 3.5 · Explorer Sport 3.5 · Explorer XLT 4.0 · Express 5.7 · Express 6.0 · F100 Y-block 272 · F150 Raptor 3.5 · F250 390 FE · F250 6.7 · F512 M · F650 6.7 · Firebird 400 · Fleetwood HT4100 · FR36 · G63 AMG · GLS 550 · H1 6.2 diesel · Hilux 22R · Huracan · Impala 305 · Impala SS LT1 · IS300 2JZ-GE · Javelin 401 · Jetta 1.4 TSI · K10 350 · Kingswood 400 · M2 · M3 E30 S14 · M6 S85 · Macan Turbo 2.9 · Malibu 305 · Mark VIII 4.6 · Maxi 360 · McLaren Senna · Mercury flathead · Mustang 289 · Mustang Baja 289 · Mustang GT · Mustang GT S197 · Navigator L · Ninja ZX10R · Nova 350 · Panigale V4 · Patrol TB42 · Power Stroke 6.7 · Q45 VK45DE · R nineT boxer · R32 GT-R · Ram 1500 HEMI · Ram 5.9 · Ram 5.9 12V · Ranchero 351C · Range Rover P530 · Range Rover Sport 5.0 · Ranger 2.3 · Raptor 700 · RAV4 2.5 · RC F · Reatta 3800 · Regal 2.0T · Riviera 425 · Road King 107 · RS3 · RS5 · S10 2.8 · Scrambler 258 · Seville STS 4.6 · SF90 Stradale · Silverado 5.3 · Skylark 3300 · Sonic 1.4T · Southwind 454 · Sport Trac 4.6 · Sting Ray 327 · Stratus 2.7 · Suburban 5.3 · Suburban LTZ · SVT Cobra R · Taurus 3.5 · Tradesman 318 · Trans Am 305 · Transit 3.5 EB · Transit 3.7 · Tundra 5.7 · Urus · Viper · WR450F · Wrangler JK · X5 M · XE SV Project 8 · YZ450F · Zerouno V10 · ZL1
+
+</details>
+
+## Questions
+
+**Nothing pops.** Fit the last exhaust in the shop's list for your car. Lower ones do not pop.
+
+**My car should be turbocharged from the factory, but I hear no turbo.** Fit a turbo part, or open `plugins\Spool.ini` and set `FactoryCars = 1`.
+
+**I only want part of it.** Turn the rest off in the menu.
+
+**Does it change speed or handling?** No. Sound and exhaust effects only.
+
+**Will it cost FPS?** It is built to be light, but it is not free. Flames shrink by themselves if they slow the game down.
+
+**How do I remove it?** Close the game, then delete these:
 - `scripts\Redline.luau`, `scripts\EngineTone.luau`, `scripts\Overrun.luau`
-- `scripts\EngineToneAudio`, `scripts\OverrunAudio`
+- `scripts\EngineToneAudio` and `scripts\OverrunAudio`
 - `plugins\EngineToneMotion.asi`, `plugins\Spool.asi`, `plugins\Spool.ini`
 
-## Good to know
-- Sounds are modeled on real cars. They are not recordings of them.
-- It changes sound and exhaust effects only, not speed or handling.
-- Do not run it alongside separate copies of EngineTone, Overrun or Spool.
-- Made with the help of AI tools, including the base engine sound.
+## Credits and license
 
-**Made by ywsav (Aries).** Copyright (c) 2026, all rights reserved. Free to play with. Do not reupload it, reuse its files or publish edited versions without permission. See `LICENSE`.
+**Made by ywsav (Aries).** Copyright (c) 2026, all rights reserved. Free to play with and free to show in videos with credit. Do not reupload it, reuse its files or publish edited versions without permission. See [LICENSE](LICENSE).
+
+Made with the help of AI tools, including the base engine sound. `SHA256SUMS.txt` lists the fingerprint of every file in the official zip. If a copy does not match, it is not from me.
 
 Not affiliated with Rockstar Games or Take-Two Interactive. No game files are included.
-
-`SHA256SUMS.txt` lists the fingerprint of every file in the official zip. If a copy does not match, it is not from me.
 
 <!-- portwatch-verify-5r1iatarbh3b -->
