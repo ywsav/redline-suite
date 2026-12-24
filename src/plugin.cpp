@@ -1,4 +1,4 @@
-// Redline Automotive Overhaul 1.0.1 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
+// Redline Automotive Overhaul 1.0.2 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
 // Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.txt.
 // Spool - turbo and supercharger sound for GTA VI 1.0.2.1 (offline story mode). Native audio renderer for Overrun downshifts.
 // Copyright (C) 2026 ywsav.
@@ -25,7 +25,7 @@
 
 #include "cars.hpp"
 
-#define SPOOL_VERSION "0.33-suite.5"
+#define SPOOL_VERSION "0.33-suite.5-cabin1"
 
 namespace {
 namespace panel { void discoverSony(); }
@@ -38,6 +38,7 @@ constexpr uint64_t kPlayerPed = 0x6471F11FF69D8A77, kPedVehicle = 0xE5D157829F6B
                    kTimer = 0x582C0998B0981713, kFaded = 0x20D007B80AB8D37F;
 // MISC::_GET_PAUSE_STATE_FLAGS () -> i32, matching EngineTone 0.5.
 constexpr uint64_t kPauseFlags = 0x720E1FEEB8C2F549;
+constexpr uint64_t kDoorAngle = 0x098A5D55219FEBD4;
 constexpr uint64_t kAllWindowsIntact = 0x5BC35F59B5296BF2;
 constexpr uint32_t kGas = 0x5B9FD4E2, kBrake = 0x6E1F639B, kHandbrake = 0x65D24C98;
 constexpr uint32_t kSlotEngine = 0x1324C9DA, kSlotInduction = 0xDA2AA669, kSlotIntake = 0xBA5DEDEE;
@@ -423,11 +424,13 @@ void read_game() {
     const uint64_t now = GetTickCount64();
     c.reset();
     if (ok(kPauseFlags, c) && (c.return_i32() & 3)) return silence();
+    static bool seenGlass=false, doorOpen=false, openAir=false;
     static Input in;
     if (!same(car, g.veh)) {
         g.veh = car;
         g.look_at = g.glass_at = g.model = 0;
         in.hasOutlet=false;
+        seenGlass=doorOpen=in.gap=openAir=false;
         in.windowsIntact = false;
     }
     if (now >= g.look_at) {
@@ -437,6 +440,9 @@ void read_game() {
         set = g.set;
         ReleaseSRWLockShared(&g.lock);
         look(set, in);
+        static const uint64_t air[] = {model_key("bandito"),model_key("fcr"),model_key("alvinov1"),model_key("carbonrs"),model_key("sovereign107"),model_key("sanchez"),model_key("blazer4"),model_key("manchez")};
+        openAir=false;
+        for(auto key:air) if(key==g.model) {openAir=true; break;}
     }
     if (!g.kind && in.shiftSlot < 0) return silence();
 
@@ -471,19 +477,30 @@ void read_game() {
 
     c.reset();
     in.inside = ok(kFirstPerson, c) && (c.return_u32() & 0xFF);
-    if (!in.inside || !is_turbo(static_cast<Kind>(in.kind))) {
-        in.windowsIntact = false;
+    if (!in.inside || !in.kind || (openAir && !is_turbo(static_cast<Kind>(in.kind)))) {
+        doorOpen = in.gap = in.windowsIntact = false;
         g.glass_at = 0;
     } else if (now >= g.glass_at) {
-        c.reset();
-        c.push_handle(car);
-        const bool intact = ok(kAllWindowsIntact, c) && (c.return_u32() & 0xFF);
-        if (!g.glass_at || intact != in.windowsIntact)
-            logf(VISE_LOG_INFO, "cabin turbo: %s", in.car==carKey(0xD8AD81C94214C243ULL)
-                ? (intact ? "FR36 +4.5 dB" : "FR36 +3.5 dB")
-                : (intact ? "intact glass, +1 dB" : "base level"));
-        in.windowsIntact = intact;
-        g.glass_at = now + 250;
+        c.reset(); c.push_handle(car);
+        const bool validGlass = ok(kAllWindowsIntact,c);
+        in.windowsIntact = validGlass && (c.return_u32() & 0xFF);
+        if (in.windowsIntact) seenGlass=true;
+        if (!openAir) {
+            float angle=0.f;
+            bool validDoors=true;
+            for(int side=0;side<2;++side) {
+                c.reset(); c.push_handle(car); c.push_i32(side);
+                const float a=ok(kDoorAngle,c) ? c.return_f32() : -1.f;
+                if (!(a>=0.f && a<=1.01f)) validDoors=false;
+                else angle=std::max(angle,a);
+            }
+            doorOpen=validDoors && (angle>=.28f || (doorOpen && angle>.08f));
+        }
+        const bool gap=!openAir && (doorOpen || (validGlass && seenGlass && !in.windowsIntact));
+        if(!g.glass_at || gap!=in.gap)
+            logf(VISE_LOG_INFO,"cabin opening: %s",gap ? (doorOpen ? "door" : "glass") : "baseline");
+        in.gap=gap;
+        g.glass_at=now+250;
     }
     // Keep the last exterior position during the cabin crossfade. Inside, the mix is centered.
     if (!in.inside) {

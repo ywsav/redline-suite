@@ -1,4 +1,4 @@
-// Redline Automotive Overhaul 1.0.1 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
+// Redline Automotive Overhaul 1.0.2 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
 // Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.txt.
 // Spool - turbo and supercharger sound, made live. No game or Windows code in here, so it also runs in the offline tests.
 // Copyright (C) 2026 ywsav.
@@ -61,7 +61,7 @@ struct Input {
     int shiftSlot = -1; // Index into the worker-owned EngineTone loops.
     uint32_t car = 0;     // from the model: gives each model its own voice
     int stage = 0;        // engine upgrade 0-4
-    bool running = false, inside = false, launch = false, windowsIntact = false;
+    bool running = false, inside = false, launch = false, windowsIntact = false, gap = false;
     float brake = 0;
     bool handbrake = false;
     bool hasOutlet=false;
@@ -132,7 +132,7 @@ struct Voice {
     float rpm = 0, rpm_v = 0, gas = 0, last_raw = 0, fall = 0, rise = 0, share = 0;
     float shaft = 0.1f, boost = 0, open = 0, on = 0;
     float idleRpm = 800, idleMs = 0, pullRpm = 0;
-    float storedBoost = 0, coast = 0, cabinLift = 0;
+    float gapGain = 0, storedBoost = 0, coast = 0, cabinLift = 0;
     float whistleEnv = 0, briefSpin = 0;
     float peakMs = 0, peakBlend = 0;
     float steadyMs = 0, cruiseBlend = 0, cruiseRpm = 0;
@@ -210,7 +210,7 @@ struct Voice {
         shaft = 0.1f;
         idleRpm = 800;
         idleMs = pullRpm = 0;
-        storedBoost = coast = cabinLift = 0;
+        gapGain = storedBoost = coast = cabinLift = 0;
         whistleEnv = briefSpin = 0;
         peakMs = peakBlend = 0;
         steadyMs = cruiseBlend = 0;
@@ -585,7 +585,13 @@ struct Voice {
         } else step(in, lv);
         const float inv = 1.f / static_cast<float>(n);
         // Keep the added level on pulls and let it recede at sustained speed.
-        const float tone = a_tone * (1.f - .25010579f * cruiseBlend)
+        // One shared opening envelope. Restore the 1 dB glass difference only on whistle.
+        const bool opened = in.running && in.inside && in.gap;
+        const float targetGap = !opened ? 0.f : is_turbo(kind) && !in.windowsIntact ? .2956867f : .154782f;
+        gapGain += (targetGap-gapGain)*glide(65.f);
+        if (!opened && gapGain < .000001f) gapGain = 0.f;
+        const float extra = gapGain * (1.f-std::max(peakBlend,cruiseBlend));
+        const float tone = (1.f + extra) * a_tone * (1.f - .25010579f * cruiseBlend)
                          * (1.f + whineLift * (1.f - cruiseBlend));
         float whistleGain = 1.f - .33165608f * cruiseBlend;
         if (peakBlend > 0.f) {
@@ -596,7 +602,7 @@ struct Voice {
             const float drop = 1.f - boost;
             whistleGain = std::min(whistleGain, 1.f - peakBlend*(.70f - .23f*drop*drop));
         }
-        const float whistle = a_whistle * whistleGain;
+        const float whistle = a_whistle * whistleGain * (1.f + extra);
         const float d_t = (tone - s_tone) * inv, d_h = (a_hiss - s_hiss) * inv, d_w = (whistle - s_whistle) * inv, d_o = (a_whoosh - s_whoosh) * inv;
         const float d_f = (f_tone - s_f) * inv, d_1 = (f_w1 - s_f1) * inv, d_2 = (f_w2 - s_f2) * inv;
         const float d_c = (f_crank - s_crank) * inv;
