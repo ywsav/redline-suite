@@ -1,4 +1,4 @@
-// Redline Automotive Overhaul 1.0.2 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
+// Redline Automotive Overhaul 1.0.3 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
 // Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.txt.
 // Spool - turbo and supercharger sound, made live. No game or Windows code in here, so it also runs in the offline tests.
 // Copyright (C) 2026 ywsav.
@@ -1579,7 +1579,7 @@ struct RevSource {
     float pcm[count+1]{};
     int frames = 0;
     const ShiftProfile* profile = &demonShift;
-    float contrast=.35f;
+    float contrast=.35f, contour=0;
     float read(float position) const {
         const int j = int(position);
         const float x = pcm[j] + (position-j)*(pcm[j+1]-pcm[j]);
@@ -1594,6 +1594,11 @@ struct RevSource {
     bool prepare(const int16_t* samples, int n=count, const ShiftProfile* config=&demonShift) {
         if (n<32000 || n>count) return false;
         profile = config;
+        // Only the narrow mid-band sources. Do this once at bank load.
+        const auto id=config->car;
+        contour=id==aventadorShift.car ? 1.f : id==sf90Shift.car ? .82f :
+                id==sennaShift.car ? .74f : id==zeroShift.car ? .63f :
+                id==diabloShift.car ? .56f : id==viperShift.car ? .46f : 0.f;
         contrast = 1.f-db(-std::min(6.f,config->contrastDb));
         Svf edge, roll;
         edge.set(480.f,0.707f);
@@ -1603,7 +1608,7 @@ struct RevSource {
         for (int i = 0; i < n; ++i) {
             const float x = samples[i] / 32768.f;
             edge.run(x);
-            roll.run(x + profile->edge * edge.high(x));
+            roll.run(x + profile->edge * (1.f-.32f*contour) * edge.high(x));
             pcm[i] = roll.low;
             energy += pcm[i]*pcm[i];
             peak = std::max(peak,std::fabs(pcm[i]));
@@ -1665,6 +1670,8 @@ struct RevMatch {
     float rpm[32]{}, speed[32]{};
     float start = 0, target = 0, position = 0, settle = 0, lastGain = 0;
     float coast = 0, cabinGain = 1;
+    float rate=0, chest=0, residue=0, tailPos=0, tailGain=0;
+    bool texture=true;
     int duration = 400;
     bool fading = false;
     void block(const Input& in, float* out, float cabin = -1.f) {
@@ -1716,6 +1723,15 @@ struct RevMatch {
                             cfg.car==c8Shift.car ? 1.f+.325f*hi : .98f+.25f*hi;
                 settle = target = in.rpm;
                 position = lastGain = 0;
+                if (source->contour>0.f) {
+                    // Advance through the same recording on successive shifts.
+                    // No random pitch offsets or repeated artificial crackle.
+                    position=float((unsigned(events)*7919u+unsigned(start)*3u)%unsigned(source->frames-480));
+                    tailPos=position+source->frames*.381966f;
+                    if(tailPos>=source->frames)tailPos-=source->frames-480;
+                    chest=residue=tailGain=0;
+                    rate=std::clamp(start/cfg.center,.3f,cfg.maxStep);
+                }
                 // Latch pedal pressure once, so a changing brake input cannot
                 // jump the envelope forward or restart the pitch sweep.
                 coast = in.handbrake ? 0.f : 1.f - ramp(.04f,.55f,in.brake);
@@ -1743,7 +1759,7 @@ struct RevMatch {
         const float jump = ramp(.1f,.24f,(target-start)/start);
         const float crest = std::min(in.redline,target*(1.f+cfg.overshoot*jump));
         const float peakAt = cfg.peak + (cfg.coastPeak-cfg.peak)*coast;
-        const float pitch = start + (crest-start)*ramp(0,peakAt,t) +
+        float pitch = start + (crest-start)*ramp(0,peakAt,t) +
                             (settle-crest)*ramp(peakAt,cfg.settleAt+(cfg.coastSettle-cfg.settleAt)*coast,t);
         const float goal = (0.68f+0.30f*jump)*(0.85f+0.0375f*std::clamp(in.stage,0,4));
         // Emphasize the initial bark, then return to the normal settling level.
@@ -1755,6 +1771,43 @@ struct RevMatch {
         const float gain = fading ? lastGain*0.70f :
             trim*goal*punch*ramp(0,cfg.attack+(cfg.coastAttack-cfg.attack)*coast,t)*(1.f-0.46f*(1.f-coast)*ramp(cfg.peak+15.f,cfg.peak+88.f,t))
             *(1.f-ramp(cfg.settleAt+(cfg.coastPeak-cfg.settleAt)*coast,float(duration-2),t));
+        if (source->contour>0.f) {
+            // Preserve the ISR, DCT and manual timing profiles and the peak
+            // timestamp sent to Overrun. Rejoin actual RPM after the crest.
+            const float shape=source->contour;
+            const float seat=cfg.settleAt+(cfg.coastSettle-cfg.settleAt)*coast;
+            const float up=ramp(0,peakAt,t), down=ramp(peakAt,seat,t);
+            pitch+=shape*((crest-start)*.39f*up*(1.f-up)
+                         +(settle-crest)*.54f*down*(1.f-down));
+            const float next=std::clamp(pitch/cfg.center,.3f,cfg.maxStep);
+            const float warm=ramp(.72f*peakAt,seat,t);
+            const float energy=.62f+.38f*jump;
+            const float end=fading?gain:gain*(1.f+shape*(.072f-.108f*up+.13f*warm));
+            // Soft exhaust return, drawn from a different section at the
+            // same firing rate. Honor the independent burble switch.
+            const float tail=texture&&!fading ? shape*energy*(.20f-.055f*coast)
+                *ramp(peakAt,seat,t)*(1.f-ramp(seat,float(duration-2),t)) : 0.f;
+            const float tailEnd=tailGain+(tail-tailGain)*glide(fading?3.f:10.f);
+            for(int i=0;i<kStep;++i) {
+                const float u=(i+1.f)/kStep;
+                const float inc=rate+(next-rate)*u;
+                const float x=source->read(position);
+                chest+=.072f*(x-chest);
+                float y=x+shape*(.11f+.20f*warm)*(chest-x);
+                if(tailGain>0.f || tailEnd>0.f) {
+                    residue+=.10f*(source->read(tailPos)-residue);
+                    y+=residue*(tailGain+(tailEnd-tailGain)*u);
+                }
+                out[i]+=y*(lastGain+(end-lastGain)*u);
+                position+=inc;
+                tailPos+=inc;
+                if(position>=source->frames)position-=source->frames-480;
+                if(tailPos>=source->frames)tailPos-=source->frames-480;
+            }
+            rate=next;tailGain=tailEnd;lastGain=end;
+            if(fading && end<.0001f)age=duration;
+            return;
+        }
         const float step = std::clamp(pitch/cfg.center,0.3f,cfg.maxStep);
         // The VQ sweep can span a loop at high RPM. Crossfade the seam.
         for (int i=0; i<kStep; ++i) {
@@ -1784,14 +1837,19 @@ struct ShiftRoom {
         scatter[n][w&255]=x+.59f*y;
         return y;
     }
-    void block(const float* blip,bool playing,float cabin,const Levels& lv) {
+    void block(const float* blip,bool playing,float cabin,const Levels& lv,bool vitello) {
         if (lv.echo<=0) { reset(); return; }
         if (playing) remaining=1400;
         else if (!remaining) return;
         else if (remaining==1) { reset(); return; }
         else --remaining;
-        const float send=lv.echo*(.155f*(1.f-cabin)+.15f*cabin*lv.inside);
-        const float smooth=.54f-.28f*cabin;
+        // Vitello only: more reflected body behind the existing close blip.
+        // Keep the same delay paths, stereo placement, cutoff time and echo switch.
+        const float send=lv.echo*(.155f*(1.f-cabin)+.15f*cabin*lv.inside)
+                         *(vitello ? 1.48f-.15f*cabin : 1.f);
+        static constexpr float svFeedback[4]={.834f,.790f,.725f,.654f};
+        const float* decay=vitello ? svFeedback : feedback;
+        const float smooth=vitello ? .47f-.22f*cabin : .54f-.28f*cabin;
         for (int j=0;j<kStep;j+=2) {
             float x=.5f*(blip[j]+blip[j+1]);
             bass+=.018f*(x-bass);
@@ -1802,7 +1860,7 @@ struct ShiftRoom {
                 sum+=tone[i];
             }
             for (int i=0;i<4;++i)
-                line[i][w]=x+(tone[i]-.5f*sum)*feedback[i]+1e-20f;
+                line[i][w]=x+(tone[i]-.5f*sum)*decay[i]+1e-20f;
             w=(w+1)&2047;
             const float l=(tone[0]+tone[2])*.70710678f*send;
             const float r=(tone[1]+tone[3])*.70710678f*send;
@@ -1924,9 +1982,10 @@ struct Mixer {
         bool playing=false;
         if (rev.source) {
             const bool started=rev.lastGain>0;
+            rev.texture=(suite&8u)!=0;
             rev.block(in, blip, cabin);
             playing=started || rev.lastGain>0;
-            room.block(blip,playing,cabin,lv);
+            room.block(blip,playing,cabin,lv,rev.source->profile->car==aventadorShift.car);
         } else room.reset();
         if (!(suite&8u)) { if(rev.burble.level!=0 || rev.burble.load!=0) rev.burble=Burble{}; }
         else if (rev.source && rev.source->frames)
