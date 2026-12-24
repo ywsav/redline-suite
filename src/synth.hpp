@@ -1,4 +1,4 @@
-// Redline Automotive Overhaul 1.0.0 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
+// Redline Automotive Overhaul 1.0.1 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
 // Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.txt.
 // Spool - turbo and supercharger sound, made live. No game or Windows code in here, so it also runs in the offline tests.
 // Copyright (C) 2026 ywsav.
@@ -1784,7 +1784,7 @@ struct ShiftRoom {
         else if (!remaining) return;
         else if (remaining==1) { reset(); return; }
         else --remaining;
-        const float send=lv.echo*(.39f*(1.f-cabin)+.26f*cabin*lv.inside);
+        const float send=lv.echo*(.155f*(1.f-cabin)+.15f*cabin*lv.inside);
         const float smooth=.54f-.28f*cabin;
         for (int j=0;j<kStep;j+=2) {
             float x=.5f*(blip[j]+blip[j+1]);
@@ -1929,8 +1929,13 @@ struct Mixer {
         cut = std::exp(std::log(std::max(300.f, in.air)) * (1 - cabin) + std::log(cabinHz) * cabin);
         const float l=in.hasOutlet ? in.outL : in.gain_l;
         const float r=in.hasOutlet ? in.outR : in.gain_r;
-        direct.left+=((l*(1.f-cabin)+.62f*cabin)-direct.left)*glide(26.f);
-        direct.right+=((r*(1.f-cabin)+.62f*cabin)-direct.right)*glide(26.f);
+        // Only the driver's rev-match gets this closer, narrow stereo image.
+        // Keep the normal centered level, far-camera falloff and cabin mix.
+        const float power=std::min(1.f,std::sqrt(l*l+r*r));
+        const float center=.70710678f*std::min(1.f,power*(1.f+.85f*(1.f-power)));
+        const float side=.075f*(l-r);
+        direct.left+=(((center+side)*(1.f-cabin)+.62f*cabin)-direct.left)*glide(26.f);
+        direct.right+=(((center-side)*(1.f-cabin)+.62f*cabin)-direct.right)*glide(26.f);
         if (playing) direct.block(blip,rev,cabin,cut,lv);
         else direct.active=false;
         lp1.set(cut, 0.6f);
@@ -1966,8 +1971,13 @@ struct Mixer {
             }
             const float wet = 0.105f * lv.echo * (1 - 0.8f * cabin);
             const float l = (outletL + x * g_l + (d[0] + d[2]) * wet * (g_l + 0.3f)) * lv.volume, rr = (outletR + x * g_r + (d[1] + d[3]) * wet * (g_r + 0.3f)) * lv.volume;
-            const float reverbL=room.remaining ? room.left[at-1]*g_l*lv.volume : 0.f;
-            const float reverbR=room.remaining ? room.right[at-1]*g_r*lv.volume : 0.f;
+            float reverbL=0, reverbR=0;
+            if (room.remaining) {
+                const float a=room.left[at-1], b=room.right[at-1];
+                const float mid=.5f*(a+b), side=.22f*(a-b);
+                const float wetGain=.5f*(g_l+g_r)*lv.volume;
+                reverbL=(mid+side)*wetGain; reverbR=(mid-side)*wetGain;
+            }
             float left = std::tanh(l+reverbL), right = std::tanh(rr+reverbR);
             // Reserve headroom for the independently mixed engine and pop.
             // Unity through .30, then a smooth knee. Link channels to keep pan.

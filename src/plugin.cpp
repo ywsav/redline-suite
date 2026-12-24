@@ -1,4 +1,4 @@
-// Redline Automotive Overhaul 1.0.0 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
+// Redline Automotive Overhaul 1.0.1 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
 // Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.txt.
 // Spool - turbo and supercharger sound for GTA VI 1.0.2.1 (offline story mode). Native audio renderer for Overrun downshifts.
 // Copyright (C) 2026 ywsav.
@@ -10,6 +10,8 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <xinput.h>
+#include <mmsystem.h>
 #include <objbase.h>
 #include <xaudio2.h>
 
@@ -23,9 +25,10 @@
 
 #include "cars.hpp"
 
-#define SPOOL_VERSION "0.33-suite.2"
+#define SPOOL_VERSION "0.33-suite.5"
 
 namespace {
+namespace panel { void discoverSony(); }
 using namespace spool;
 constexpr uint16_t kMinHostMinor = 5;
 // Natives of 1.0.2.1
@@ -240,6 +243,7 @@ const char* play(Player& p) {
             WIN32_FILE_ATTRIBUTE_DATA a{};
             if (GetFileAttributesExW(g.ini, GetFileExInfoStandard, &a)) seen = a.ftLastWriteTime;
             while (!p.lost && WaitForSingleObject(g.stop, 1000) == WAIT_TIMEOUT) {
+                panel::discoverSony();
                 if (!GetFileAttributesExW(g.ini, GetFileExInfoStandard, &a) || !CompareFileTime(&a.ftLastWriteTime, &seen)) continue;
                 seen = a.ftLastWriteTime;
                 Settings s = read_settings();
@@ -295,6 +299,7 @@ DWORD WINAPI worker(void*) {
     logf(VISE_LOG_INFO,"rev-match: %d/%d EngineTone loops ready",ready,loopCount);
     bool told = false;
     do {
+        panel::discoverSony();
         auto* p = new Player;
         p->bank = bank;
         const char* failed = play(*p);
@@ -537,11 +542,25 @@ void read_game() {
 
 // Overrun owns enablement and pop eligibility. Announce the active car on
 // change, including after either component reloads. No events per audio sample.
+#include "redline_pause.hpp"
 void VISE_CALL redline(void*,vise_str_view_t,vise_str_view_t data) {
     if(!data.data)return;
     std::string_view msg(data.data,data.len);
     if(msg.size()==8 && msg.front()=='"' && msg.back()=='"')msg=msg.substr(1,6);
+    // H stays silent until Redline explicitly resumes. P is the legacy pulse.
+    if(msg=="H" || msg=="\"H\""){
+        g.quietUntil.store(UINT64_MAX,std::memory_order_release);
+        g.lastMatch.store(0);
+        return;
+    }
+    if(msg=="R" || msg=="\"R\""){
+        // Never replay a pre-map snapshot, even between two script ticks.
+        uint64_t paused=UINT64_MAX;
+        g.quietUntil.compare_exchange_strong(paused,GetTickCount64()+1);
+        return;
+    }
     if(msg=="P" || msg=="\"P\""){
+        if(g.quietUntil.load()==UINT64_MAX)return;
         g.quietUntil.store(GetTickCount64()+135,std::memory_order_release);
         g.lastMatch.store(0);
         return;
@@ -565,6 +584,7 @@ void VISE_CALL arm_shifts(void*,vise_str_view_t,vise_str_view_t payload) {
     logf(VISE_LOG_INFO,"Overrun aggressive downshifts %s",g.armed?"armed":"off");
 }
 void VISE_CALL on_tick(void*, double) {
+    panel::tick();
     if (g.hello) {
         g.hello=false;
         (void)g.host.emit_event("overrun.renderer","1");
@@ -627,6 +647,7 @@ void find_ini() {
     wcsncpy(g.ini, s.c_str(), MAX_PATH - 1);
 }
 void release() {
+    panel::shutdown();
     if (vise_handle_valid(g.tick)) (void)g.host.unregister_tick(g.tick);
     g.tick = {};
     if (vise_handle_valid(g.modeSub)) (void)g.host.unsubscribe_event(g.modeSub);
@@ -666,6 +687,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
     g.quietUntil.store(0); g.suite.store(31);
     if(g.host.subscribe_event("redline.boost",redline,nullptr,&g.redSub)!=VISE_OK)
         logf(VISE_LOG_WARN,"Redline suite control link unavailable");
+    else panel::init(host);
     if (g.host.subscribe_event("overrun.mode",arm_shifts,nullptr,&g.modeSub)!=VISE_OK)
         logf(VISE_LOG_WARN,"Overrun event link unavailable; aggressive downshifts off");
     const vise_status_t st = g.host.register_tick(on_tick, nullptr, &g.tick);

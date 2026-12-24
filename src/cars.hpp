@@ -1,4 +1,4 @@
-// Redline Automotive Overhaul 1.0.0 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
+// Redline Automotive Overhaul 1.0.1 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
 // Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.txt.
 // Which cars leave the factory with boost, going by the real car each one is based on.
 // Everything else needs the part: Turbo Upgrade, Supercharger Upgrade, a supercharger or a blower on the hood.
