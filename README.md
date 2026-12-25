@@ -9,7 +9,7 @@ Engine sound, turbo, supercharger, exhaust pops, flames and downshifts for GTA V
 
 **149 engine profiles** · **8 electric and hybrid profiles** · **5,784 sounds** · **17 switches**
 
-[**Download**](https://github.com/ywsav/redline-suite/releases/tag/v1.0.0) · [**Get the 1.0.4 update**](https://github.com/ywsav/redline-suite/releases/tag/v1.0.4) · [**Watch the showcase**](https://youtu.be/r12GhWq3ho4) · [**Join the Discord**](https://discord.gg/Pkmt8JjHfd) · [Install](#install) · [What each part does](#what-each-part-does) · [How to set it off](#how-to-set-it-off) · [Car list](#engine-profiles)
+[**Download**](https://github.com/ywsav/redline-suite/releases/tag/v1.0.0) · [**Get the 1.0.4 update**](https://github.com/ywsav/redline-suite/releases/tag/v1.0.4) · [**Watch the showcase**](https://youtu.be/r12GhWq3ho4) · [**Join the Discord**](https://discord.gg/Pkmt8JjHfd) · [Install](#install) · [Quick fixes](#quick-fixes) · [What each part does](#what-each-part-does) · [How to set it off](#how-to-set-it-off) · [Car list](#engine-profiles)
 
 </div>
 
@@ -86,7 +86,7 @@ The handbrake is **Space** on keyboard, or **A** / **Cross** on a controller. Po
 
 1. **Download two files:** `Redline-1.0.0.zip` from the [1.0.0 release](https://github.com/ywsav/redline-suite/releases/tag/v1.0.0) and `Redline-1.0.4-update-only.zip` from the [1.0.4 release](https://github.com/ywsav/redline-suite/releases/tag/v1.0.4). The green Code button does not include the sounds.
 2. **Close the game.**
-3. **Copy** the `scripts` and `plugins` folders from the 1.0.0 zip into your game runner's folder. Then do the same with the 1.0.4 update and choose **Replace**. For VODKA, that is the one with `vise.log` and its own `scripts` and `plugins` folders in it. Merge or replace if Windows asks.
+3. **Copy** the `scripts` and `plugins` folders from the 1.0.0 zip into your game runner's folder. Then do the same with the 1.0.4 update and choose **Replace**. For VODKA, that is the one with `vise.log` and its own `scripts` and `plugins` folders in it. Merge or replace if Windows asks. Copy the two folders themselves, not the folder they came in.
 4. **Start the game** and look for **Redline** in one of the two places under [The menu](#the-menu). If you see it, it worked.
 
 Set up on VODKA and VIctory Bogdy 3.1.1. Other builds are untested.
@@ -126,7 +126,7 @@ In the works, with no release date yet:
 - A reworked rev limiter
 - LED changes
 
-Found a bug, or still hear car sounds in the map or a blip off to one side? Tell me on [Discord](https://discord.gg/Pkmt8JjHfd).
+Found a bug, or still hear car sounds in the map or a blip off to one side? See [Quick fixes](#quick-fixes), then tell me on [Discord](https://discord.gg/Pkmt8JjHfd).
 
 ## The menu
 
@@ -161,6 +161,29 @@ Each profile is modeled on a real engine. The sounds are built from measurements
 300C 5.7 · 442 400 · 718 Cayman S · A7 55 TFSI · Accord J35 · AE86 4A-GE · Aristo V300 · Aventador SV · Baja 1600 · Bronco 2.7 · Bronco 302 · Buggy 1600 · C10 350 · C20 454 · C7 Stingray · C8 · California 4.3 · Camry 3.0 1MZ-FE · Caravan 3.6 · Carrera 3.2 · Carrera S · Challenger 440 · Charger 392 · Charger RT 5.7 · Chevelle 350 · Civic Type R · Comet 170 · Continental 430 · Continental GT W12 · Cougar 289 · Crew Chief 3.6 · Crown Victoria 272 · Crown Victoria 4.6 · Crown Victoria 98 · CRX Si 1.5 · CTS-V · Cullinan · Cummins 5.9 CR · Cummins 6.7 · Dawn V12 · Daytona Coupe 289 · Demon · Deuce flathead · Diablo 5.7 · Divo W16 · Durango 5.9 · Durango SRT 392 · E63 AMG W212 · E63 S · Eclipse GS-T · Eclipse GT 6G75 · Econoline 5.4 · El Camino 350 · Eldorado 390 · Eldorado 425 · Escalade ESV · Expedition 3.5 · Explorer Sport 3.5 · Explorer XLT 4.0 · Express 5.7 · Express 6.0 · F100 Y-block 272 · F150 Raptor 3.5 · F250 390 FE · F250 6.7 · F512 M · F650 6.7 · Firebird 400 · Fleetwood HT4100 · FR36 · G63 AMG · GLS 550 · H1 6.2 diesel · Hilux 22R · Huracan · Impala 305 · Impala SS LT1 · IS300 2JZ-GE · Javelin 401 · Jetta 1.4 TSI · K10 350 · Kingswood 400 · M2 · M3 E30 S14 · M6 S85 · Macan Turbo 2.9 · Malibu 305 · Mark VIII 4.6 · Maxi 360 · McLaren Senna · Mercury flathead · Mustang 289 · Mustang Baja 289 · Mustang GT · Mustang GT S197 · Navigator L · Ninja ZX10R · Nova 350 · Panigale V4 · Patrol TB42 · Power Stroke 6.7 · Q45 VK45DE · R nineT boxer · R32 GT-R · Ram 1500 HEMI · Ram 5.9 · Ram 5.9 12V · Ranchero 351C · Range Rover P530 · Range Rover Sport 5.0 · Ranger 2.3 · Raptor 700 · RAV4 2.5 · RC F · Reatta 3800 · Regal 2.0T · Riviera 425 · Road King 107 · RS3 · RS5 · S10 2.8 · Scrambler 258 · Seville STS 4.6 · SF90 Stradale · Silverado 5.3 · Skylark 3300 · Sonic 1.4T · Southwind 454 · Sport Trac 4.6 · Sting Ray 327 · Stratus 2.7 · Suburban 5.3 · Suburban LTZ · SVT Cobra R · Taurus 3.5 · Tradesman 318 · Trans Am 305 · Transit 3.5 EB · Transit 3.7 · Tundra 5.7 · Urus · Viper · WR450F · Wrangler JK · X5 M · XE SV Project 8 · YZ450F · Zerouno V10 · ZL1
 
 </details>
+
+## Quick fixes
+| Problem | Try this |
+|---|---|
+| Most cars have no custom sound | You probably have only the update. Install 1.0.0, then add this on top. |
+| Redline is not in the menu | Check that `Redline.luau` is directly inside `scripts`, with no extra folder around it, and that you copied into the runner you actually play on. |
+| A Redline window is stuck on screen, or Insert crashes the game | That is the old 1.0.0 menu. Add this update and use the pause menu route. You do not need Insert. |
+| The controller does nothing in the VISE Plugins list | Use the arrow keys, Enter and Esc there. The controller works once you are inside Redline Suite. |
+| Settings did not save | Resume the game after changing them. |
+| No pops or flames | Fit the **top exhaust**, the last one in the shop's list. Big flames also need engine level 2 or higher. |
+| No downshift blips | They are now off by default. Turn on **Downshift rev-match blips** in the menu. |
+| Doubled or messy sound | Remove separate copies of EngineTone, Overrun or Spool. Redline replaces all three. |
+| The menu says 1.0.1 | That is normal on 1.0.4. |
+
+### Reporting a bug
+
+Post it on [Discord](https://discord.gg/Pkmt8JjHfd) with your runner and its version, your VISE version, the car and its parts, and `vise.log`. **Copy `vise.log` before you start the game again**, because each launch replaces it. A short clip helps for sound problems.
+
+### Good to know
+
+- Set up on VODKA and VIctory Bogdy 3.1.1. Other runners are untested, so results can vary.
+- **Back up first.** Keep a copy of your older Redline files so you can put them back.
+- **Known issue:** with side pipes on the Phoenix, a big flame can still come out of the rear.
 
 ## Questions
 
