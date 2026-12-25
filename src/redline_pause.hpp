@@ -1,9 +1,10 @@
-// Redline Automotive Overhaul 1.0.1 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
+// Redline Automotive Overhaul 1.0.4 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
 // Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.txt.
 // Combined suite only. VISE owns the list, page focus and Back destination.
 // No native calls on render/input threads. The script remains the only settings writer.
 namespace panel {
 constexpr unsigned all = (1u<<18)-1;
+constexpr unsigned defaults = all & ~(1u<<5); // master at bit 0, rev-match at bit 5
 enum Key : unsigned { Up=1, Down=2, Left=4, Right=8, Accept=16, Back=32 };
 struct Row { int bit; const char* label; const char* group; };
 constexpr Row rows[] = {
@@ -47,7 +48,7 @@ struct Navigation {
             int bit=rows[cursor].bit;
             if(bit<0){
                 if(edge&Accept){
-                    if(confirm && now<=confirm){bits=changed=all; confirm=0;}
+                    if(confirm && now<=confirm){bits=defaults; changed=all; confirm=0;}
                     else confirm=now+3000;
                 }
             }else{
@@ -117,7 +118,7 @@ std::atomic<bool> pending{false};
 SRWLOCK mutex=SRWLOCK_INIT;
 struct Guard { Guard(){AcquireSRWLockExclusive(&mutex);} ~Guard(){ReleaseSRWLockExclusive(&mutex);} };
 Navigation nav;
-unsigned values=all,dirty=0;
+unsigned values=defaults,dirty=0;
 bool attached=false;
 int32_t lastTime=0;
 unsigned advances=0;

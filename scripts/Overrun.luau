@@ -1,4 +1,4 @@
--- Redline Automotive Overhaul 1.0.3 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
+-- Redline Automotive Overhaul 1.0.4 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
 -- Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.txt.
 -- Redline suite 1.0.1 only
 -- Overrun 2.7 | Aggressive downshifts, anti-lag, pops and flames | VISE 0.9.7, game build 1.0.2.1
@@ -9,7 +9,7 @@
 ---------------------------------------------------------------- settings
 -- Spool adds a rev-match blip only while the driver has the same top
 -- exhaust required for pops. Engine tone and passive burble stay independent.
-local AGGRESSIVE_DOWNSHIFTS = true
+local AGGRESSIVE_DOWNSHIFTS = false -- Suite option 5 explicitly arms blips.
 local YOUR_VOLUME = 1.0                       -- everything on your car. 0.8 = quieter. Over 1 starts to distort
 local TRAFFIC_LEVEL = -8                      -- traffic pops against yours, in dB, at 15 m. -5 = louder, -11 = quieter
 local TRAFFIC_FADE = 3.5                      -- dB lost each time the distance doubles. Lower = carries further
@@ -660,13 +660,13 @@ local function assetReady()
     end
     return fxReady
 end
-local function findTips(car)
+local function findTips(car, scanAll)
     local tips = {}
     for _, bone in TIP_BONES do
         local i = read("ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME", "h,u32->i32", car, bone)
         if type(i) == "number" and i >= 0 and not table.find(tips, i) then
             table.insert(tips, i)
-            if #tips == 2 then break end
+            if not scanAll and #tips == 2 then break end
         end
     end
     return tips
@@ -690,18 +690,25 @@ local function rearOutlets(car, model, tips)
     end
     if not rear then return end
     local offsets={}
+    local left,right,lx,rx=nil,nil,0,0
     for _,idx in tips do
         local wx,wy,wz=read("ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE","h,i32->v3",car,idx)
         if type(wx)~="number" or type(wy)~="number" or type(wz)~="number"
             or (wx==0 and wy==0 and wz==0) then continue end
         local x,y,z=read("ENTITY::GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS","h,v3->v3",car,wx,wy,wz)
         if type(x)~="number" or type(y)~="number" or type(z)~="number" then continue end
+        -- Prefer opposite sides over adjacent tips on quad exhausts.
+        if #tips>2 and math.abs(x)<width*.51 and y<rear*.65 and z>=bottom-.05 and z<=roof then
+            if x<lx then left,lx=idx,x end
+            if x>rx then right,rx=idx,x end
+        end
         local inset=y-rear
         if math.abs(x)<width*.49 and z>=bottom-.05 and z<bottom+(roof-bottom)*.6
             and y<rear*.65 and inset<=.55 and (inset>.04 or (model==EXHAUST_MODEL[0x11B61978] and inset>=-.04)) then
             offsets[idx]={x, rear-.06, z}
         end
     end
+    if left and right then tips[1],tips[2]=left,right end
     return offsets, rear
 end
 local sent, skipped, failed = 0,0,0
@@ -735,14 +742,18 @@ local function addFlames(car, tips, voice, stage, kind, variant, size, group, of
     if kind=="l" and not bigFlames then kind="m" end
     if not FLAMES or gain <= 0 or #tips == 0 or not assetReady() then return 0 end
     local list = kind == "l" and BANGS[voice][stage + 1][variant] or ONE_BANG
+    -- Spend the two existing large FX slots together. Single pipes keep their timed repeat.
+    local paired = kind=="l" and #tips>=2
     local count = 0
-    for _, bang in list do
-        if count >= (FLAMES_PER[kind] or 0) then break end
+    for i=1,math.min(FLAMES_PER[kind] or 0, paired and 2 or #list) do
+        local bang=list[paired and 1 or i]
+        if not bang then break end
+
         count += 1
-        local bone=tips[(count - 1) % #tips + 1]
+        local bone=tips[paired and i or 1]
         table.insert(queue, {
             big = kind=="l", group = group or "traffic", at = now + bang[1], car = car, bone = bone, offset = offsets and offsets[bone],
-            scale = FLAME_SIZE[stage + 1] * FLAME_SHARE[kind] * bang[2] * gain * size,
+            scale = FLAME_SIZE[stage + 1] * FLAME_SHARE[kind] * bang[2] * gain * size * (paired and .94 or 1),
         })
     end
     return count
@@ -995,7 +1006,7 @@ local function myPop(kind, pairedShift, cause)
     if (FLAMES_PER[kind] or 0) == 0 or (kind == "d" and stage < 3) then return end
     if not FLAMES or gain<=0 then return end
     if mine.tipsFor~=car and now>=(mine.retryTips or 0) then
-        mine.tips=findTips(car)
+        mine.tips=findTips(car,true)
         mine.offsets,mine.rear=rearOutlets(car,mine.model,mine.tips)
         if #mine.tips>0 then mine.tipsFor=car else mine.retryTips=now+1 end
         local corrected=0
@@ -1049,7 +1060,7 @@ end
 local drivingPops,shiftPops,limiterPops=true,true,true
 local launchQuietUntil=0
 local pausedBySuite,releaseFirst=false,false
-local defaults={LAUNCH_POPS,FLAMES,TRAFFIC,AGGRESSIVE_DOWNSHIFTS}
+local defaults={LAUNCH_POPS,FLAMES,TRAFFIC}
 local function sampleMine(dt)
     if now >= mine.lookAt then
         mine.lookAt = now + 0.5
@@ -1374,7 +1385,7 @@ if vise.events and vise.events.on and vise.events.emit then
         local pops=enabled(2)
         local flames=defaults[2] and enabled(3)
         local trafficOn=defaults[3] and enabled(4)
-        local shifts=defaults[4] and enabled(5)
+        local shifts=enabled(5)
         if launch then mine.mutedLaunchCar,launchQuietUntil=nil,0 end
         if not launch and LAUNCH_POPS then
             local e=mine.engine
@@ -1497,4 +1508,4 @@ vise.on_tick(function(dt)
         report()
     end
 end)
-log("2.7-suite.6 ready | model and shop exhaust required for aggressive downshifts, anti-lag and pops")
+log("2.7-suite.8 ready | model and shop exhaust required for aggressive downshifts, anti-lag and pops")

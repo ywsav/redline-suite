@@ -1,4 +1,4 @@
-// Redline Automotive Overhaul 1.0.3 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
+// Redline Automotive Overhaul 1.0.4 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
 // Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.txt.
 // Spool - turbo and supercharger sound for GTA VI 1.0.2.1 (offline story mode). Native audio renderer for Overrun downshifts.
 // Copyright (C) 2026 ywsav.
@@ -25,7 +25,7 @@
 
 #include "cars.hpp"
 
-#define SPOOL_VERSION "0.33-suite.5-cabin1-shift2"
+#define SPOOL_VERSION "0.33-suite.6-cabin1-shift2"
 
 namespace {
 namespace panel { void discoverSony(); }

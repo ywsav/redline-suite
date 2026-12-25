@@ -1,4 +1,4 @@
-// Redline Automotive Overhaul 1.0.3 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
+// Redline Automotive Overhaul 1.0.4 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
 // Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.txt.
 // Spool - turbo and supercharger sound, made live. No game or Windows code in here, so it also runs in the offline tests.
 // Copyright (C) 2026 ywsav.

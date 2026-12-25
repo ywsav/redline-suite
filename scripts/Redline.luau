@@ -1,6 +1,6 @@
--- Redline Automotive Overhaul 1.0.3 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
+-- Redline Automotive Overhaul 1.0.4 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
 -- Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.txt.
--- Redline Suite 1.0.1. Candidate 2. VISE Extensions and VISE Plugins share one settings owner. No window, cursor or key bindings.
+-- Redline Suite 1.0.1. Settings revision 3. VISE Extensions and VISE Plugins share one settings owner. No window, cursor or key bindings.
 local bus,db=vise.events,vise.storage
 if not (bus and bus.on and bus.emit) then
     vise.log("[Redline] Event bus unavailable. Component defaults active.")
@@ -14,7 +14,7 @@ local rows={
     "Turbo flutter", "Shift pops", "Rev limiter pops", "Big flames",
 }
 local order={1,2,15,16,13,3,17,4,5,6,7,8,9,10,11,14,12}
-local defaults,off=string.rep("1",#rows),string.rep("0",#rows)
+local defaults,off="11110"..string.rep("1",#rows-5),string.rep("0",#rows)
 local flags,master=defaults,true
 local ok,saved=pcall(function() return db.get(key) end)
 if ok and type(saved)=="string" and #saved==#rows+2 and saved:match("^R[01]+$") then
@@ -74,10 +74,10 @@ local function extensions()
     for _,i in order do
         p:add_toggle("option"..i,rows[i],"",enabled(i),function(v) change(i,v) end)
     end
-    p:add_action("reset","Restore defaults","Enable all Redline features.",function()
+    p:add_action("reset","Restore defaults","Reset settings. Downshift blips default to off.",function()
         restore()
         p:set_toggle("master",true)
-        for _,i in order do p:set_toggle("option"..i,true) end
+        for _,i in order do p:set_toggle("option"..i,enabled(i)) end
     end)
     bridge,page=candidate,p
     return candidate:sync(true)
@@ -181,4 +181,4 @@ vise.on_unload(function(reason)
     announce()
     pcall(publish,defaults)
 end)
-vise.log("[Redline] Suite 1.0.1 ready (dual menu)")
+vise.log("[Redline] Suite 1.0.1-r3 ready (dual menu)")

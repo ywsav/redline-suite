@@ -9,7 +9,7 @@ Engine sound, turbo, supercharger, exhaust pops, flames and downshifts for GTA V
 
 **149 engine profiles** · **8 electric and hybrid profiles** · **5,784 sounds** · **17 switches**
 
-[**Download**](https://github.com/ywsav/redline-suite/releases/latest) · [**Get the 1.0.3 update**](https://github.com/ywsav/redline-suite/releases/tag/v1.0.3) · [**Watch the showcase**](https://youtu.be/r12GhWq3ho4) · [**Join the Discord**](https://discord.gg/Pkmt8JjHfd) · [Install](#install) · [What each part does](#what-each-part-does) · [How to set it off](#how-to-set-it-off) · [Car list](#engine-profiles)
+[**Download**](https://github.com/ywsav/redline-suite/releases/tag/v1.0.0) · [**Get the 1.0.4 update**](https://github.com/ywsav/redline-suite/releases/tag/v1.0.4) · [**Watch the showcase**](https://youtu.be/r12GhWq3ho4) · [**Join the Discord**](https://discord.gg/Pkmt8JjHfd) · [Install](#install) · [What each part does](#what-each-part-does) · [How to set it off](#how-to-set-it-off) · [Car list](#engine-profiles)
 
 </div>
 
@@ -32,7 +32,7 @@ Engine sound, turbo, supercharger, exhaust pops, flames and downshifts for GTA V
 | **Supercharger** | Mechanical blower whine that climbs with the revs. |
 | **Exhaust** | Pops and bursts on lift-off, shifts and the rev limiter, with flames out of the tips. Four-cylinders, sixes and V8s each have their own pop. |
 | **Launch pops** | Rapid fire while you hold the handbrake and rev. |
-| **Downshifts** | Rev-match blips as the car drops gears. |
+| **Downshifts** | Optional rev-match blips as the car drops gears. Off by default; turn them on in the menu. |
 | **Traffic** | Cars around you with the right exhaust pop too. |
 
 ![Side view of a launch flame](images/2-flames-side.jpg)
@@ -73,7 +73,7 @@ Fit the **top exhaust** first. Flutter only needs a turbo.
 | **Launch pops** | Stop, hold the handbrake and rev. |
 | **The big flame** | Engine level 2 or higher. Drive hard for a few seconds, then lift off fully. |
 | **Limiter bursts** | Hold the gas at the rev limiter. |
-| **Rev-match blip** | Slow down from speed and let the car drop a gear. |
+| **Rev-match blip** | Turn on **Downshift rev-match blips** in the menu, then slow down from speed and let the car drop a gear. |
 | **Turbo flutter** | Build boost, then lift off. |
 
 The handbrake is **Space** on keyboard, or **A** / **Cross** on a controller. Pops are spaced out on purpose, so not every lift will fire one.
@@ -84,27 +84,31 @@ The handbrake is **Space** on keyboard, or **A** / **Cross** on a controller. Po
 
 **You need:** GTA VI build 1.0.2.1 in offline story mode, **VISE 0.9.x**, and about 520 MB of space.
 
-1. **Download** `Redline-1.0.0.zip` from the [1.0.0 release](https://github.com/ywsav/redline-suite/releases/tag/v1.0.0) and both 1.0.3 update parts from the [1.0.3 release](https://github.com/ywsav/redline-suite/releases/tag/v1.0.3). The green Code button does not include the sounds.
+1. **Download two files:** `Redline-1.0.0.zip` from the [1.0.0 release](https://github.com/ywsav/redline-suite/releases/tag/v1.0.0) and `Redline-1.0.4-update-only.zip` from the [1.0.4 release](https://github.com/ywsav/redline-suite/releases/tag/v1.0.4). The green Code button does not include the sounds.
 2. **Close the game.**
-3. **Copy** the `scripts` and `plugins` folders from the 1.0.0 zip into your game runner's folder, then do the same with update part 1 and part 2 and choose **Replace**. For VODKA, that is the one with `vise.log` and its own `scripts` and `plugins` folders in it. Merge or replace if Windows asks.
+3. **Copy** the `scripts` and `plugins` folders from the 1.0.0 zip into your game runner's folder. Then do the same with the 1.0.4 update and choose **Replace**. For VODKA, that is the one with `vise.log` and its own `scripts` and `plugins` folders in it. Merge or replace if Windows asks.
 4. **Start the game** and look for **Redline** in one of the two places under [The menu](#the-menu). If you see it, it worked.
 
 Set up on VODKA and VIctory Bogdy 3.1.1. Other builds are untested.
 
 > Already using EngineTone, Overrun or Spool? Redline replaces all three, so do not run separate copies. If you changed `Spool.ini`, keep your own.
 
-### Already have 1.0.0, 1.0.1 or 1.0.2?
+### Already have an older version?
 
-Download **both** `Redline-1.0.3-update-part1.zip` and `Redline-1.0.3-update-part2.zip`. Close the game, copy the folders from each over your old ones and choose **Replace**. Your menu choices and `Spool.ini` are kept.
+Download `Redline-1.0.4-update-only.zip`. It is one file and works on 1.0.0, 1.0.1, 1.0.2 and 1.0.3. Close the game, copy its folders over your old ones and choose **Replace**. Your menu choices and `Spool.ini` are kept. It is not the full mod, so new players need both files above.
 
-## Update 1.0.3
+## Update 1.0.4
 
-- **Aventador SV, SF90 Stradale, McLaren Senna, Zerouno V10:** retuned running sound and rev-match blips.
-- **Diablo, Viper:** retuned rev-match blips.
-- **M6, California, RC F:** retuned high-RPM sound.
-- **Blips:** more variation, a softer edge and a short exhaust return under Exhaust burble.
+- **Engine sound:** fixed engine loops that could overlap if VISE did not stop the old one. The log now says more when a sound cannot load.
+- **'90 Elegy:** retuned RB26 sound inside and outside. Stock pipes now keep the stock sound at high engine levels.
+- **Big flames:** can now fire from the left and right pipes together.
+- **Downshift rev-match blips:** off by default on new installs and after Restore defaults. Already have saved settings? They stay as you set them.
 
 The menu still reads 1.0.1.
+
+## Earlier: 1.0.3
+
+Retuned sound and rev-match blips for the Aventador SV, SF90 Stradale, McLaren Senna and Zerouno V10, retuned blips for the Diablo and Viper, and a retuned high-RPM sound for the M6, California and RC F.
 
 ## Earlier: 1.0.2
 
@@ -118,6 +122,7 @@ The stuck Redline window was removed, Redline got a pause menu route, car sounds
 
 In the works, with no release date yet:
 
+- New downshift sounds, rebuilt from the ground up
 - A reworked rev limiter
 - LED changes
 
@@ -129,7 +134,7 @@ Open **Pause > VISE Plugins > Redline Suite** or **VISE > Extensions & Custom Me
 
 On some controllers the shared VISE Plugins list may ignore movement, Select or Back. Use the arrow keys, Enter and Esc in that list. Inside Redline Suite use the D-pad or left stick to move, Cross/A to select and Circle/B to go back. Resume the game to save changes.
 
-Everything starts on and your choices are saved. The separate Redline window from 1.0.0 is gone.
+Everything starts on except downshift rev-match blips, and your choices are saved. The separate Redline window from 1.0.0 is gone.
 
 | Exhaust | Drivetrain | Forced induction |
 |---|---|---|
