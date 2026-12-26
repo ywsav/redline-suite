@@ -1,6 +1,6 @@
--- Redline Automotive Overhaul 1.0.4 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
+-- Redline Automotive Overhaul 1.0.6 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
 -- Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.txt.
--- Redline Suite 1.0.1. Settings revision 3. VISE Extensions and VISE Plugins share one settings owner. No window, cursor or key bindings.
+-- Redline Suite 1.0.6. Settings revision 4. VISE Extensions and VISE Plugins share one settings owner. No window, cursor or key bindings.
 local bus,db=vise.events,vise.storage
 if not (bus and bus.on and bus.emit) then
     vise.log("[Redline] Event bus unavailable. Component defaults active.")
@@ -22,6 +22,66 @@ if ok and type(saved)=="string" and #saved==#rows+2 and saved:match("^R[01]+$") 
     flags=saved:sub(3)
 end
 local send,save=true,false
+local initialized,changed=false,false
+local compatKey="redline.compat.v1"
+local read,value=pcall(function() return db.get(compatKey) end)
+local compat=(read and (value=="1" or value=="2")) and tonumber(value) or 0
+local dirtyMode,detected=false,false
+local modes={"Auto","Share","Full"}
+local function sharing() return compat==1 or (compat==0 and detected) end
+local function compatLabel()
+    return "Exhaust compatibility - "..modes[compat+1]..(sharing() and " (sharing)" or "")
+end
+local function setMode(n)
+    if n==compat then return end
+    compat,dirtyMode,send,changed=n,true,true,true
+end
+local function notice(msg)
+    vise.log("[Redline] "..msg)
+    if type(vise.toast)=="function" then pcall(vise.toast,"Redline - "..msg,5) end
+end
+local reported=false
+bus.on("redline.install",function(result)
+    if reported or type(result)~="string" or not result:match("^I[0-7]$") then return end
+    reported=true
+    local n=tonumber(result:sub(2))
+    if n==0 then return end
+    local missing={}
+    if bit32.band(n,1)~=0 then table.insert(missing,"EngineToneAudio") end
+    if bit32.band(n,2)~=0 then table.insert(missing,"OverrunAudio") end
+    if bit32.band(n,4)~=0 then table.insert(missing,"suite files") end
+    notice("Check "..table.concat(missing,", ")..". Install the full base, then the update.")
+end)
+local elapsed,scan=0,1
+local times={0,1,5}
+local function inspect()
+    local list=vise.perf.stats().scripts
+    if type(list)~="table" then return nil end
+    for _,row in list do
+        if type(row)=="table" and type(row.name)=="string" then
+            local path=row.name:lower():gsub("\\","/")
+            local leaf=path:match("([^/]+)$") or ""
+            if leaf=="kz_exhaust" or leaf=="kz_exhaust.luau" or leaf=="kz_exhaust.lua" then return true end
+        end
+    end
+    return false
+end
+local function scanStartup(dt)
+    elapsed+=math.max(0,dt or 0)
+    if elapsed<times[scan] then return end
+    scan+=1
+    local valid,found=pcall(inspect)
+    if valid and found~=nil and found~=detected then
+        detected,send,changed=found,true,true
+        if found then
+            scan=#times+1
+            notice(sharing() and "KZIOX detected. Redline exhaust and turbo effects held." or "KZIOX detected. Full mode allows overlapping effects.")
+        end
+    end
+    if scan>#times and not detected then
+        vise.log(valid and found~=nil and "[Redline] No kz_exhaust entry in startup script list." or "[Redline] Script list unavailable. Use Share for another exhaust mod.")
+    end
+end
 local function refresh() send=true end
 bus.on("redline.request",refresh)
 bus.on("overrun.renderer",refresh)
@@ -41,12 +101,12 @@ local function change(i,on)
     send,save=true,true
 end
 local function restore()
+    setMode(0)
     flags,master,send,save=defaults,true,true,true
 end
 
 
 local bridge,page
-local initialized,changed=false,false
 local failures,retry=0,0
 local function snapshot()
     return "R"..(master and "1" or "0")..flags
@@ -55,7 +115,14 @@ end
 -- Only edited fields cross from the native Pause page. Keep other mods' events
 -- and any unrelated edits made through Extensions while paused intact.
 bus.on("redline.edit",function(mask)
-    if type(mask)~="string" or #mask~=#rows+1 or not mask:match("^[01.]+$") then return end
+    if type(mask)~="string" then return end
+    local mode=nil
+    if #mask==#rows+3 and mask:match("^C[012]") then
+        mode=tonumber(mask:sub(2,2))
+        mask=mask:sub(3)
+    end
+    if #mask~=#rows+1 or not mask:match("^[01.]+$") then return end
+    if mode then setMode(mode) end
     for i=0,#rows do
         local v=mask:sub(i+1,i+1)
         if v~="." then change(i,v=="1") end
@@ -74,6 +141,9 @@ local function extensions()
     for _,i in order do
         p:add_toggle("option"..i,rows[i],"",enabled(i),function(v) change(i,v) end)
     end
+    p:add_action("compat",compatLabel(),"Auto detects KZIOX. Share holds exhaust and turbo. Full uses your saved choices.",function()
+        setMode((compat+1)%3)
+    end)
     p:add_action("reset","Restore defaults","Reset settings. Downshift blips default to off.",function()
         restore()
         p:set_toggle("master",true)
@@ -98,6 +168,7 @@ end
 local function poll()
     local cmd=bridge:poll()
     if changed then
+        page:set_label("compat",compatLabel())
         page:set_toggle("master",master)
         for _,i in order do page:set_toggle("option"..i,enabled(i)) end
         changed=false
@@ -146,6 +217,7 @@ local function pauseStep(dt)
     end
 end
 vise.on_tick(function(dt)
+    if scan<=#times then scanStartup(dt) end
     if master or suspended then pauseStep(dt) end
     if not initialized then mount()
     elseif bridge then
@@ -163,10 +235,19 @@ vise.on_tick(function(dt)
     if not send then return end
     send=false
     announce()
+    pcall(bus.emit,"redline.panel","C"..tostring(compat)..(detected and "1" or "0"))
     pcall(bus.emit,"redline.panel",snapshot())
-    if not pcall(publish,master and flags or off) then
+    local bits=master and flags or off
+    if sharing() then bits="0000"..bits:sub(5,9).."00"..bits:sub(12,12).."00000" end
+    if not pcall(publish,bits) then
         vise.log("[Redline] Settings event failed")
         return
+    end
+    if dirtyMode then
+        dirtyMode=false
+        local selected=tostring(compat)
+        local written=pcall(function() db.set(compatKey,selected) assert(db.get(compatKey)==selected) end)
+        vise.log("[Redline] "..compatLabel()..(written and " saved" or " session only"))
     end
     if save then
         save=false
@@ -181,4 +262,4 @@ vise.on_unload(function(reason)
     announce()
     pcall(publish,defaults)
 end)
-vise.log("[Redline] Suite 1.0.1-r3 ready (dual menu)")
+vise.log("[Redline] Suite 1.0.6 ready (dual menu)")

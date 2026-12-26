@@ -1,5 +1,5 @@
-// Redline Automotive Overhaul 1.0.4 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
-// Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.txt.
+// Redline Automotive Overhaul 1.0.6 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
+// Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.
 // Spool - turbo and supercharger sound for GTA VI 1.0.2.1 (offline story mode). Native audio renderer for Overrun downshifts.
 // Copyright (C) 2026 ywsav.
 //
@@ -25,7 +25,7 @@
 
 #include "cars.hpp"
 
-#define SPOOL_VERSION "0.33-suite.6-cabin1-shift2"
+#define SPOOL_VERSION "0.33-suite.7-compat"
 
 namespace {
 namespace panel { void discoverSony(); }
@@ -289,6 +289,7 @@ bool readLoop(RevSource& source, const ShiftLoop& loop) {
     fclose(file);
     return ok && source.prepare(samples,int(number(40)/2),loop.profile);
 }
+#include "inventory.hpp"
 DWORD WINAPI worker(void*) {
     const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     auto* bank = new RevSource[loopCount];
@@ -298,6 +299,7 @@ DWORD WINAPI worker(void*) {
         else logf(VISE_LOG_WARN,"%s rev-match: loop %d unavailable",shiftLoops[i].profile->label,i);
     }
     logf(VISE_LOG_INFO,"rev-match: %d/%d EngineTone loops ready",ready,loopCount);
+    inventory::inspect(g.ini);
     bool told = false;
     do {
         panel::discoverSony();
@@ -590,6 +592,7 @@ void VISE_CALL redline(void*,vise_str_view_t,vise_str_view_t data) {
         else if(value!='0')return;
     }
     g.suite.store(bits,std::memory_order_relaxed);
+    inventory::request.store(true);
 }
 void VISE_CALL arm_shifts(void*,vise_str_view_t,vise_str_view_t payload) {
     if (!payload.data) return;
@@ -602,6 +605,7 @@ void VISE_CALL arm_shifts(void*,vise_str_view_t,vise_str_view_t payload) {
 }
 void VISE_CALL on_tick(void*, double) {
     panel::tick();
+    inventory::report();
     if (g.hello) {
         g.hello=false;
         (void)g.host.emit_event("overrun.renderer","1");
@@ -698,6 +702,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
         g.once = nullptr;
         return VISE_ERR_ALREADY_REGISTERED;
     }
+    inventory::code=0; inventory::request=false;
     find_ini();
     g.set = read_settings();
     g.stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);

@@ -1,9 +1,13 @@
-// Redline Automotive Overhaul 1.0.4 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
-// Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.txt.
+// Redline Automotive Overhaul 1.0.6 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
+// Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.
 // Combined suite only. VISE owns the list, page focus and Back destination.
 // No native calls on render/input threads. The script remains the only settings writer.
 namespace panel {
 constexpr unsigned all = (1u<<18)-1;
+constexpr unsigned modeMask=3u<<18;
+bool detected=false;
+constexpr unsigned sharedMask=(1u<<1)|(1u<<2)|(1u<<3)|(1u<<4)|(1u<<10)|(1u<<11)|(1u<<13)|(1u<<14)|(1u<<15)|(1u<<16)|(1u<<17);
+constexpr const char* modes[]={"AUTO","SHARE","FULL"};
 constexpr unsigned defaults = all & ~(1u<<5); // master at bit 0, rev-match at bit 5
 enum Key : unsigned { Up=1, Down=2, Left=4, Right=8, Accept=16, Back=32 };
 struct Row { int bit; const char* label; const char* group; };
@@ -17,7 +21,7 @@ constexpr Row rows[] = {
     {7,"Engine starts","DRIVETRAIN"}, {8,"Lift and shift accents","DRIVETRAIN"},
     {9,"Electric motors","DRIVETRAIN"}, {10,"Turbo whistle and spool","FORCED INDUCTION"},
     {11,"Blow-off valve","FORCED INDUCTION"}, {14,"Turbo flutter","FORCED INDUCTION"},
-    {12,"Supercharger whine","FORCED INDUCTION"}, {-1,"Restore defaults","SUITE"}
+    {12,"Supercharger whine","FORCED INDUCTION"}, {18,"Exhaust compatibility","SUITE"}, {-1,"Restore defaults","SUITE"}
 };
 constexpr int count = int(sizeof rows/sizeof *rows), visible = 9;
 struct Navigation {
@@ -48,9 +52,13 @@ struct Navigation {
             int bit=rows[cursor].bit;
             if(bit<0){
                 if(edge&Accept){
-                    if(confirm && now<=confirm){bits=defaults; changed=all; confirm=0;}
+                    if(confirm && now<=confirm){bits=defaults; changed=all|modeMask; confirm=0;}
                     else confirm=now+3000;
                 }
+            }else if(bit==18){
+                const unsigned mode=((bits>>18)+((edge&Left)?2:1))%3;
+                bits=(bits&all)|(mode<<18);
+                changed|=modeMask;
             }else{
                 unsigned mask=1u<<bit;
                 if(edge&Accept)bits^=mask;
@@ -226,6 +234,8 @@ void paint(const vise_draw_api_v1* d,uint64_t now){
     char pos[32];snprintf(pos,sizeof pos,"%d / %d",nav.cursor+1,count);
     label(42,103,rows[nav.cursor].group,21,false,false,true);
     label(915,103,pos,21,false,true,true);
+    const unsigned mode=values>>18;
+    const bool share=mode==1 || (!mode && detected);
     for(int i=0;i<visible;i++){
         const int at=nav.first+i, bit=rows[at].bit;
         bool selected=nav.cursor==at;
@@ -233,10 +243,13 @@ void paint(const vise_draw_api_v1* d,uint64_t now){
         if(selected)rect(36,y0,888,60,.95f,.95f,.97f);
         else rect(36,y0,888,60,.16f,.16f,.2f);
         label(54,y0+14,rows[at].label,26,selected);
-        const char* status=bit<0?(nav.confirm>now?"CONFIRM":"RESET"):((values>>bit)&1?"ON":"OFF");
+        const char* status=bit<0?(nav.confirm>now?"CONFIRM":"RESET"):bit==18?modes[mode]:((values>>bit)&1?(share && (sharedMask&(1u<<bit))?"HELD":"ON"):"OFF");
         label(902,y0+15,status,24,selected,true);
     }
-    label(42,772,nav.confirm>now?"Select again to reset all settings.":(values&1)?"Changes apply when you resume.":"Redline is off. Your individual choices are kept.",23);
+    const char* hint=nav.confirm>now?"Select again to reset all settings.":!(values&1)?"Redline is off. Your choices are kept.":
+        rows[nav.cursor].bit==18 ? (mode==1?"Share: hold Redline exhaust and turbo effects for another mod.":mode==2?"Full: use your Redline choices even if another mod is active.":"Auto: share exhaust and turbo when KZIOX is detected."):
+        share?(detected?"KZIOX detected. HELD effects stay saved.":"Sharing exhaust and turbo. HELD effects stay saved."):"Changes apply when you resume.";
+    label(42,772,hint,23);
     rect(40,833,880,1,.32f,.32f,.38f);
     label(42,862,"D-pad / stick   Move       X / A   Select       Circle / B   Back",23,false,false,true);
 }
@@ -272,6 +285,12 @@ void VISE_CALL state(void*,vise_str_view_t,vise_str_view_t payload){
     std::string_view msg(payload.data,payload.len);
     if(msg.size()>=2 && msg.front()=='"' && msg.back()=='"')msg=msg.substr(1,msg.size()-2);
     if(msg=="U"){unmount();return;}
+    if(msg.size()==3 && msg[0]=='C' && msg[1]>='0' && msg[1]<='2' && (msg[2]=='0'||msg[2]=='1')){
+        Guard guard;
+        detected=msg[2]=='1';
+        if(!(dirty&modeMask))values=(values&all)|(unsigned(msg[1]-'0')<<18);
+        return;
+    }
     if(msg.size()!=19 || msg[0]!='R')return;
     unsigned bits=0;
     for(unsigned i=0;i<18;i++){
@@ -280,7 +299,7 @@ void VISE_CALL state(void*,vise_str_view_t,vise_str_view_t payload){
     }
     {
         Guard guard;
-        values=(values&dirty)|(bits&~dirty);
+        values=(values&(dirty|modeMask))|(bits&~dirty);
         if(attached)return;
     }
     if(api->register_hud(api->ctx,render,nullptr,&hud)!=VISE_OK){
@@ -342,8 +361,12 @@ void tick(){
     pending.store(dirty!=0);
     ReleaseSRWLockExclusive(&mutex);
     if(!mask)return;
-    char msg[21]="\"..................\"";
-    for(unsigned i=0;i<18;i++)if(mask&(1u<<i))msg[i+1]=(snapshot&(1u<<i))?'1':'0';
+    char storage[23]="\"C0..................\"";
+    char* msg=storage;
+    if(mask&modeMask){storage[2]=char('0'+(snapshot>>18));}
+    else {msg+=2;msg[0]='"';}
+    const int offset=(mask&modeMask)?3:1;
+    for(unsigned i=0;i<18;i++)if(mask&(1u<<i))msg[i+offset]=(snapshot&(1u<<i))?'1':'0';
     if(g.host.emit_event("redline.edit",msg)!=VISE_OK){
         Guard guard;dirty|=mask;pending.store(true);
     }

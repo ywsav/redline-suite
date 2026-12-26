@@ -1,6 +1,6 @@
--- Redline Automotive Overhaul 1.0.4 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
+-- Redline Automotive Overhaul 1.0.6 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
 -- Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.txt.
--- Redline suite 1.0.1 only
+-- Redline suite 1.0.6 only
 -- Overrun 2.7 | Aggressive downshifts, anti-lag, pops and flames | VISE 0.9.7, game build 1.0.2.1
 -- Fit the top exhaust from one of this car's shops and it pops with its own engine: when you lift,
 -- on upshifts and downshifts, on the limiter, and with a few stray shots as the revs fall.

@@ -9,9 +9,11 @@ Engine sound, turbo, supercharger, exhaust pops, flames and downshifts for GTA V
 
 **149 engine profiles** · **8 electric and hybrid profiles** · **5,784 sounds** · **17 switches**
 
-[**Download**](https://github.com/ywsav/redline-suite/releases/tag/v1.0.0) · [**Get the 1.0.4 update**](https://github.com/ywsav/redline-suite/releases/tag/v1.0.4) · [**Watch the showcase**](https://youtu.be/r12GhWq3ho4) · [**Join the Discord**](https://discord.gg/Pkmt8JjHfd) · [Install](#install) · [Quick fixes](#quick-fixes) · [What each part does](#what-each-part-does) · [How to set it off](#how-to-set-it-off) · [Car list](#engine-profiles)
+[**Download Redline 1.0.6 · Full install**](https://github.com/ywsav/redline-suite/releases/download/v1.0.6/Redline-1.0.6-FULL.zip) · [**Update an existing install**](https://github.com/ywsav/redline-suite/releases/download/v1.0.6/Redline-1.0.6-update-only.zip) · [**Watch the showcase**](https://youtu.be/r12GhWq3ho4) · [**Join the Discord**](https://discord.gg/Pkmt8JjHfd) · [Install](#install) · [Quick fixes](#quick-fixes) · [What each part does](#what-each-part-does) · [How to set it off](#how-to-set-it-off) · [Car list](#engine-profiles)
 
 </div>
+
+**New to Redline?** Choose the full download above. It includes the entire sound library and every earlier update. You can skip the older releases and the update-only file.
 
 ## Built on real numbers
 
@@ -32,7 +34,7 @@ Engine sound, turbo, supercharger, exhaust pops, flames and downshifts for GTA V
 | **Supercharger** | Mechanical blower whine that climbs with the revs. |
 | **Exhaust** | Pops and bursts on lift-off, shifts and the rev limiter, with flames out of the tips. Four-cylinders, sixes and V8s each have their own pop. |
 | **Launch pops** | Rapid fire while you hold the handbrake and rev. |
-| **Downshifts** | Optional rev-match blips as the car drops gears. Off by default; turn them on in the menu. |
+| **Downshifts** | Optional rev-match blips as the car drops gears. Off by default. Turn them on in the menu. |
 | **Traffic** | Cars around you with the right exhaust pop too. |
 
 ![Side view of a launch flame](images/2-flames-side.jpg)
@@ -82,51 +84,24 @@ The handbrake is **Space** on keyboard, or **A** / **Cross** on a controller. Po
 
 ## Install
 
-**You need:** GTA VI build 1.0.2.1 in offline story mode, **VISE 0.9.x**, and about 520 MB of space.
+[**Download Redline 1.0.6 · Full install**](https://github.com/ywsav/redline-suite/releases/download/v1.0.6/Redline-1.0.6-FULL.zip) (449 MB) for a new install, missing sounds or an uncertain setup. It includes all Redline updates. GTA VI build 1.0.2.1 in offline story mode and VISE 0.9.x are required separately.
 
-1. **Download two files:** `Redline-1.0.0.zip` from the [1.0.0 release](https://github.com/ywsav/redline-suite/releases/tag/v1.0.0) and `Redline-1.0.4-update-only.zip` from the [1.0.4 release](https://github.com/ywsav/redline-suite/releases/tag/v1.0.4). The green Code button does not include the sounds.
-2. **Close the game.**
-3. **Copy** the `scripts` and `plugins` folders from the 1.0.0 zip into your game runner's folder. Then do the same with the 1.0.4 update and choose **Replace**. For VODKA, that is the one with `vise.log` and its own `scripts` and `plugins` folders in it. Merge or replace if Windows asks. Copy the two folders themselves, not the folder they came in.
-4. **Start the game** and look for **Redline** in one of the two places under [The menu](#the-menu). If you see it, it worked.
+[**Update an existing install**](https://github.com/ywsav/redline-suite/releases/download/v1.0.6/Redline-1.0.6-update-only.zip) (10.4 MB) only if you already have a complete earlier 1.0.x installation. This file leaves Spool.ini alone.
 
-Set up on VODKA and VIctory Bogdy 3.1.1. Other builds are untested.
+**Choose one download.** The automatic GitHub source code archives do not include the sound libraries.
 
-> Already using EngineTone, Overrun or Spool? Redline replaces all three, so do not run separate copies. If you changed `Spool.ini`, keep your own.
+1. Close the game and back up any Redline files you already have.
+2. Extract the archive. Find your active runner folder by checking where the game created the newest vise.log. For LMB this is usually the bin folder.
+3. Copy the scripts and plugins folders directly into that folder. Merge the folders and replace older Redline files. Keep your own plugins/Spool.ini if you customized it.
+4. Restart. Open **Pause > VISE Plugins > Redline Suite** or **VISE > Extensions & Custom Menus > Redline Suite**. Resume the game to save your choices.
+5. Check the fresh vise.log for **[Redline] Suite 1.0.6 ready** and **EngineTone 5274/5274, Overrun 510/510**. If an older version loads, check the active runner and look for nested scripts or plugins folders.
 
-### Already have an older version?
+## What changed in 1.0.6
 
-Download `Redline-1.0.4-update-only.zip`. It is one file and works on 1.0.0, 1.0.1, 1.0.2 and 1.0.3. Close the game, copy its folders over your old ones and choose **Replace**. Your menu choices and `Spool.ini` are kept. It is not the full mod, so new players need both files above.
-
-## Update 1.0.4
-
-- **Engine sound:** fixed engine loops that could overlap if VISE did not stop the old one. The log now says more when a sound cannot load.
-- **'90 Elegy:** retuned RB26 sound inside and outside. Stock pipes now keep the stock sound at high engine levels.
-- **Big flames:** can now fire from the left and right pipes together.
-- **Downshift rev-match blips:** off by default on new installs and after Restore defaults. Already have saved settings? They stay as you set them.
-
-The menu still reads 1.0.1.
-
-## Earlier: 1.0.3
-
-Retuned sound and rev-match blips for the Aventador SV, SF90 Stradale, McLaren Senna and Zerouno V10, retuned blips for the Diablo and Viper, and a retuned high-RPM sound for the M6, California and RC F.
-
-## Earlier: 1.0.2
-
-Launch pops now stay off when switched off, the upgraded '90 Elegy got a refined growl, and first-person boost changes subtly with a front door open or glass broken open.
-
-## Earlier: 1.0.1
-
-The stuck Redline window was removed, Redline got a pause menu route, car sounds now stop in the map and pause, rev-match blips moved closer to your car, and '90 Elegy flame placement was fixed.
-
-## Coming next
-
-In the works, with no release date yet:
-
-- New downshift sounds, rebuilt from the ground up
-- A reworked rev limiter
-- LED changes
-
-Found a bug, or still hear car sounds in the map or a blip off to one side? See [Quick fixes](#quick-fixes), then tell me on [Discord](https://discord.gg/Pkmt8JjHfd).
+- **Futo (1985)** gets softer pulses at idle and during low and midrange acceleration. **Comet S2** gets a softer idle. Both changes cover the cabin and exterior.
+- **Exhaust compatibility** is available in both menus. Auto checks for KZIOX at startup. Share holds overlapping Redline exhaust and turbo effects manually. Full uses your saved choices. HELD means an effect is paused while its setting stays saved.
+- **Startup checks** flag missing Redline components and audio files in the log. They check expected names and file sizes. Corrupt audio can still pass this check.
+- Earlier updates are included, covering the pause menu, engine loop cleanup, Elegy RB26 tuning, paired flames and optional downshift blips.
 
 ## The menu
 
@@ -134,7 +109,7 @@ Open **Pause > VISE Plugins > Redline Suite** or **VISE > Extensions & Custom Me
 
 On some controllers the shared VISE Plugins list may ignore movement, Select or Back. Use the arrow keys, Enter and Esc in that list. Inside Redline Suite use the D-pad or left stick to move, Cross/A to select and Circle/B to go back. Resume the game to save changes.
 
-Everything starts on except downshift rev-match blips, and your choices are saved. The separate Redline window from 1.0.0 is gone.
+Downshift rev-match blips default to off. Auto mode can hold overlapping effects when KZIOX is detected. Both menus preserve your choices.
 
 | Exhaust | Drivetrain | Forced induction |
 |---|---|---|
@@ -165,23 +140,23 @@ Each profile is modeled on a real engine. The sounds are built from measurements
 ## Quick fixes
 | Problem | Try this |
 |---|---|
-| Most cars have no custom sound | You probably have only the update. Install 1.0.0, then add this on top. |
+| Most cars have no custom sound | Install Redline-1.0.6-FULL.zip directly in your active runner folder. |
 | Redline is not in the menu | Check that `Redline.luau` is directly inside `scripts`, with no extra folder around it, and that you copied into the runner you actually play on. |
-| A Redline window is stuck on screen, or Insert crashes the game | That is the old 1.0.0 menu. Add this update and use the pause menu route. You do not need Insert. |
-| The controller does nothing in the VISE Plugins list | Use the arrow keys, Enter and Esc there. The controller works once you are inside Redline Suite. |
+| A Redline window is stuck on screen, or Insert crashes the game | Replace the old Redline files and use the pause menu route. |
+| The controller does nothing in the VISE Plugins list | Use the arrow keys, Enter and Esc there. Use the D-pad or left stick inside Redline Suite. |
 | Settings did not save | Resume the game after changing them. |
 | No pops or flames | Fit the **top exhaust**, the last one in the shop's list. Big flames also need engine level 2 or higher. |
 | No downshift blips | They are now off by default. Turn on **Downshift rev-match blips** in the menu. |
-| Doubled or messy sound | Remove separate copies of EngineTone, Overrun or Spool. Redline replaces all three. |
-| The menu says 1.0.1 | That is normal on 1.0.4. |
+| Doubled or messy sound | Check for duplicate installs. Try Share if you have another exhaust mod. LMB distortion is still under investigation. |
+| An older release still loads | Check the first line of vise.log for the active runner folder. Replace both Redline folders there. |
 
 ### Reporting a bug
 
-Post it on [Discord](https://discord.gg/Pkmt8JjHfd) with your runner and its version, your VISE version, the car and its parts, and `vise.log`. **Copy `vise.log` before you start the game again**, because each launch replaces it. A short clip helps for sound problems.
+If engine audio sounds distorted, compare the same car with **Engine running sound** off and on. Redact personal paths from your log. Post it on [Discord](https://discord.gg/Pkmt8JjHfd) with your runner and its version, your VISE version, the car and its parts, and `vise.log`. **Copy `vise.log` before you start the game again**, because each launch replaces it. A short clip helps for sound problems.
 
 ### Good to know
 
-- Set up on VODKA and VIctory Bogdy 3.1.1. Other runners are untested, so results can vary.
+- Local targets are regular VODKA and VIctory Bogdy 3.1.1. The latest changes have passed offline checks. In-game results can vary.
 - **Back up first.** Keep a copy of your older Redline files so you can put them back.
 - **Known issue:** with side pipes on the Phoenix, a big flame can still come out of the rear.
 
@@ -212,7 +187,7 @@ Get help, report bugs, request cars and see what's coming next for Redline and m
 
 **Made by ywsav (Aries).** Copyright (c) 2026, all rights reserved. Free to play with and free to show in videos with credit. Do not reupload it, reuse its files or publish edited versions without permission. See [LICENSE](LICENSE).
 
-Made with the help of AI tools, including the base engine sound. `SHA256SUMS.txt` lists the fingerprint of every file in the official zip. If a copy does not match, it is not from me.
+Made with the help of AI tools, including the base engine sound. `SHA256SUMS.txt` lists the fingerprint of every file in the official zip. If an unchanged file differs, download a fresh copy.
 
 Not affiliated with Rockstar Games or Take-Two Interactive. No game files are included.
 
