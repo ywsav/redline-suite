@@ -1,6 +1,6 @@
--- Redline Automotive Overhaul 1.0.6 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
+-- Redline Automotive Overhaul 1.0.7 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
 -- Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.txt.
--- Redline suite 1.0.6 only
+-- Redline suite 1.0.7 only
 -- Overrun 2.7 | Aggressive downshifts, anti-lag, pops and flames | VISE 0.9.7, game build 1.0.2.1
 -- Fit the top exhaust from one of this car's shops and it pops with its own engine: when you lift,
 -- on upshifts and downshifts, on the limiter, and with a few stray shots as the revs fall.
@@ -690,15 +690,16 @@ local function rearOutlets(car, model, tips)
     end
     if not rear then return end
     local offsets={}
-    local left,right,lx,rx=nil,nil,0,0
+    local left,right,lx,rx=nil,nil,-.03,.03
     for _,idx in tips do
         local wx,wy,wz=read("ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE","h,i32->v3",car,idx)
         if type(wx)~="number" or type(wy)~="number" or type(wz)~="number"
             or (wx==0 and wy==0 and wz==0) then continue end
         local x,y,z=read("ENTITY::GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS","h,v3->v3",car,wx,wy,wz)
         if type(x)~="number" or type(y)~="number" or type(z)~="number" then continue end
-        -- Prefer opposite sides over adjacent tips on quad exhausts.
-        if #tips>2 and math.abs(x)<width*.51 and y<rear*.65 and z>=bottom-.05 and z<=roof then
+        -- Keep the widest actual opposing outlets. A centre or same-side pair
+        -- must not create a second small flash. Never invent a mirror point.
+        if #tips>=2 and math.abs(x)<width*.51 and y<rear*.65 and z>=bottom-.05 and z<=roof then
             if x<lx then left,lx=idx,x end
             if x>rx then right,rx=idx,x end
         end
@@ -708,7 +709,8 @@ local function rearOutlets(car, model, tips)
             offsets[idx]={x, rear-.06, z}
         end
     end
-    if left and right then tips[1],tips[2]=left,right end
+    tips.bilateral = left~=nil and right~=nil
+    if tips.bilateral then tips[1],tips[2]=left,right end
     return offsets, rear
 end
 local sent, skipped, failed = 0,0,0
@@ -742,10 +744,13 @@ local function addFlames(car, tips, voice, stage, kind, variant, size, group, of
     if kind=="l" and not bigFlames then kind="m" end
     if not FLAMES or gain <= 0 or #tips == 0 or not assetReady() then return 0 end
     local list = kind == "l" and BANGS[voice][stage + 1][variant] or ONE_BANG
-    -- Spend the two existing large FX slots together. Single pipes keep their timed repeat.
-    local paired = kind=="l" and #tips>=2
+    -- Large bursts keep their existing two slots. Pair the player's smaller
+    -- flashes only on confirmed left/right outlets. No extra pop audio.
+    local limit = FLAMES_PER[kind] or 0
+    local smallPair = limit==1 and group~=nil and group~="traffic" and tips.bilateral==true
+    local paired = #tips>=2 and (kind=="l" or smallPair)
     local count = 0
-    for i=1,math.min(FLAMES_PER[kind] or 0, paired and 2 or #list) do
+    for i=1,(paired and 2 or math.min(limit,#list)) do
         local bang=list[paired and 1 or i]
         if not bang then break end
 
@@ -753,7 +758,7 @@ local function addFlames(car, tips, voice, stage, kind, variant, size, group, of
         local bone=tips[paired and i or 1]
         table.insert(queue, {
             big = kind=="l", group = group or "traffic", at = now + bang[1], car = car, bone = bone, offset = offsets and offsets[bone],
-            scale = FLAME_SIZE[stage + 1] * FLAME_SHARE[kind] * bang[2] * gain * size * (paired and .94 or 1),
+            scale = FLAME_SIZE[stage + 1] * FLAME_SHARE[kind] * bang[2] * gain * size * (smallPair and .82 or paired and .94 or 1),
         })
     end
     return count
@@ -1008,11 +1013,18 @@ local function myPop(kind, pairedShift, cause)
     if mine.tipsFor~=car and now>=(mine.retryTips or 0) then
         mine.tips=findTips(car,true)
         mine.offsets,mine.rear=rearOutlets(car,mine.model,mine.tips)
-        if #mine.tips>0 then mine.tipsFor=car else mine.retryTips=now+1 end
+        -- One delayed recheck on a later pop if the part was still streaming.
+        if #mine.tips>0 and (mine.tips.bilateral or mine.checkedTips) then
+            mine.tipsFor=car
+        else
+            mine.checkedTips=true
+            mine.retryTips=now+1
+        end
         local corrected=0
         if mine.offsets then for _ in mine.offsets do corrected+=1 end end
-        log(string.format("FX model %s exhaust %08X: %d anchors, %d rear corrections, rear %.2f",
-            tostring(mine.model),mine.exhaust or 0,#mine.tips,corrected,mine.rear or 0))
+        log(string.format("FX model %s exhaust %08X: %d anchors, %d rear corrections, rear %.2f, left/right %s",
+            tostring(mine.model),mine.exhaust or 0,#mine.tips,corrected,mine.rear or 0,
+            mine.tips.bilateral and "paired" or "unconfirmed"))
     end
     local flames = addFlames(car, mine.tips, mine.voice, stage, kind, v, 1, group, mine.offsets)
     if kind == "l" and flames > 0 and not watch then
@@ -1087,7 +1099,7 @@ local function sampleMine(dt)
         mine.checkAt = now + 0.5
         local stage, exhaust, voice = stageOf(car, mine.model)
         if mine.exhaust~=exhaust or mine.tipsFor and mine.tipsFor~=car then
-            mine.exhaust,mine.tipsFor,mine.offsets,mine.retryTips=exhaust,nil,nil,0
+            mine.exhaust,mine.tipsFor,mine.offsets,mine.retryTips,mine.checkedTips=exhaust,nil,nil,0,false
             mine.tips={}
             for i=#queue,1,-1 do if queue[i].group~="traffic" then table.remove(queue,i) end end
         end
@@ -1508,4 +1520,4 @@ vise.on_tick(function(dt)
         report()
     end
 end)
-log("2.7-suite.8 ready | model and shop exhaust required for aggressive downshifts, anti-lag and pops")
+log("2.7-suite.9 ready | model and shop exhaust required for aggressive downshifts, anti-lag and pops")

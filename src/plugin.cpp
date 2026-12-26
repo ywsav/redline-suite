@@ -1,4 +1,4 @@
-// Redline Automotive Overhaul 1.0.6 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
+// Redline Automotive Overhaul 1.0.7 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
 // Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.
 // Spool - turbo and supercharger sound for GTA VI 1.0.2.1 (offline story mode). Native audio renderer for Overrun downshifts.
 // Copyright (C) 2026 ywsav.
@@ -25,7 +25,7 @@
 
 #include "cars.hpp"
 
-#define SPOOL_VERSION "0.33-suite.7-compat"
+#define SPOOL_VERSION "0.33-suite.8-ev"
 
 namespace {
 namespace panel { void discoverSony(); }
@@ -342,6 +342,14 @@ int engine_stage(uint32_t i) {
 }
 constexpr const char* kNames[] = {"none", "turbo", "twin turbo", "diesel turbo", "supercharger", "blower", "centrifugal supercharger"};
 
+// Fitted generic induction parts must not add combustion audio to electric vehicles.
+// The Vivanite retains real hybrid combustion and explicit user INI overrides still win.
+bool electricOnly(uint64_t model) {
+    static const uint64_t ids[]={model_key("raiden"),model_key("neon"),model_key("caddy"),
+        model_key("caddy2"),model_key("mobilityscooter"),model_key("eboost"),model_key("erode")};
+    for(auto id:ids) if(id==model)return true;
+    return false;
+}
 // Twice a second: which car this is and what is bolted to it.
 void look(const Settings& set, Input& in) {
     vise::NativeCall c;
@@ -367,6 +375,7 @@ void look(const Settings& set, Input& in) {
     if (k == Kind::None && set.factory)
         for (const Factory& f : kFactory)
             if (model_key(f.name) == model) k = f.kind, why = "factory";
+    if(k!=Kind::None && electricOnly(model)) k=Kind::None;
     const auto overrideIt = set.cars.find(model);
     const bool disabled = overrideIt != set.cars.end() && overrideIt->second < 0;
     if (overrideIt != set.cars.end()) k = disabled ? Kind::None : static_cast<Kind>(overrideIt->second), why = "Spool.ini";

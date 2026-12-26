@@ -1,5 +1,5 @@
-// Redline Automotive Overhaul 1.0.0 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
-// Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.txt.
+// Redline Automotive Overhaul 1.0.7 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
+// Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <vise.hpp>
@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cstring>
 #include <string>
+#include <string_view>
 #include "assets.hpp"
 namespace {
 vise::Host host{nullptr};
@@ -19,6 +20,7 @@ vise_handle_t sub{};
 HANDLE done=nullptr,wake=nullptr,thread=nullptr,once=nullptr;
 std::atomic<unsigned long long> signal{0};
 std::atomic<int> requested{-1};
+std::atomic<bool> evIntake{false}; // controller writes, audio worker reads once per buffer
 std::wstring root;
 // 48 kHz audio worker only. Reference tones are measured, speed alignment,
 // relative gains and cabin attenuation are estimates for the additive mix.
@@ -153,7 +155,9 @@ struct Synth {
    df[j]=(b[j].hz-freq[j])*.32f/n;
    da[j]=(b[j].amp*unit((b[j].hz-24.f)/45.f)-amp[j])*.21f/n;
   }
-  float airTarget=noise*(1-.47f*m);
+  // Keep motor orders, low mechanical texture, hybrid alert and regen independent.
+  const float airTarget=evIntake.load(std::memory_order_relaxed)?noise*(1-.47f*m):0.f;
+  if(airTarget==0.f && air<.000001f)air=0.f;
   for(int i=0;i<n;i++){
    gain+=(level-gain)*(!id?.005f:level>gain?.00070f:.00040f);
    air+=(airTarget-air)*.00047f;bass+=(body-bass)*.00047f;
@@ -178,6 +182,12 @@ void VISE_CALL receive(void*,vise_str_view_t,vise_str_view_t payload){
  char msg[66]{};memcpy(msg,payload.data,payload.len);
  const char* p=msg+(msg[0]=='"');
  unsigned id=0,v=0,t=0,b=0,c=0;
+ if(*p=='A'){
+  std::string_view command(msg,payload.len);
+  if(command.size()==4 && command.front()=='"' && command.back()=='"')command=command.substr(1,2);
+  if(command=="A0"||command=="A1")evIntake.store(command[1]=='1',std::memory_order_relaxed);
+  return;
+ }
  if(*p=='W' && sscanf(p+1,"%u",&id)==1 && id<std::size(assets)){
   signal.store(0);requested.store(int(id));SetEvent(wake);return;
  }
@@ -288,12 +298,12 @@ void release(){
  if(vise_handle_valid(sub)){host.unsubscribe_event(sub);sub={};}
  if(thread){SetEvent(done);WaitForSingleObject(thread,INFINITE);CloseHandle(thread);thread=nullptr;}
  for(auto h:{wake,done,once})if(h)CloseHandle(h);
- wake=done=once=nullptr;requested=-1;signal=0;
+ wake=done=once=nullptr;requested=-1;signal=0;evIntake=false;
 }
 } // namespace
 VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info){
  if(!api||!info)return VISE_ERR_INVALID_ARG;
- vise::fill_info(info,"EngineToneMotion","0.24.1","ywsav");info->abi_minor=5;
+ vise::fill_info(info,"EngineToneMotion","0.24.2","ywsav");info->abi_minor=5;
  if(api->abi_major!=VISE_ABI_MAJOR||api->abi_minor<5||!api->subscribe_event||!api->unsubscribe_event)return VISE_ERR_ABI_MISMATCH;
  host=vise::Host(api);
  char key[70];snprintf(key,sizeof(key),"Local\\EngineToneMotion-%lu",GetCurrentProcessId());
@@ -308,7 +318,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info){
  if(!done||!wake||host.subscribe_event("enginetone.motion",receive,nullptr,&sub)!=VISE_OK){release();return VISE_ERR_NOT_SUPPORTED;}
  thread=CreateThread(nullptr,0,run,nullptr,0,nullptr);
  if(!thread){release();return VISE_ERR_NOT_SUPPORTED;}
- host.log(VISE_LOG_INFO,"[EngineToneMotion] 0.24.1 ready, 149 warm sets / 8 electric profiles");
+ host.log(VISE_LOG_INFO,"[EngineToneMotion] 0.24.2 ready, 149 warm sets / 8 electric profiles");
  return VISE_OK;
 }
 VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1*){release();}

@@ -1,6 +1,6 @@
--- Redline Automotive Overhaul 1.0.6 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
+-- Redline Automotive Overhaul 1.0.7 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
 -- Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.txt.
--- Redline Suite 1.0.6. Settings revision 4. VISE Extensions and VISE Plugins share one settings owner. No window, cursor or key bindings.
+-- Redline Suite 1.0.7. Settings revision 5. VISE Extensions and VISE Plugins share one settings owner. No window, cursor or key bindings.
 local bus,db=vise.events,vise.storage
 if not (bus and bus.on and bus.emit) then
     vise.log("[Redline] Event bus unavailable. Component defaults active.")
@@ -11,16 +11,21 @@ local rows={
     "Launch control pops", "Lift-off pops and anti-lag", "Exhaust flames", "Traffic pops",
     "Downshift rev-match blips", "Engine running sound", "Engine starts", "Lift and shift accents", "Electric motors",
     "Turbo whistle and spool", "Blow-off valve", "Supercharger whine", "Exhaust burble",
-    "Turbo flutter", "Shift pops", "Rev limiter pops", "Big flames",
+    "Turbo flutter", "Shift pops", "Rev limiter pops", "Big flames", "EV intake sound",
 }
-local order={1,2,15,16,13,3,17,4,5,6,7,8,9,10,11,14,12}
-local defaults,off="11110"..string.rep("1",#rows-5),string.rep("0",#rows)
+local order={1,2,15,16,13,3,17,4,5,6,7,8,9,18,10,11,14,12}
+-- Preserve the original 17 settings and event layout, including on rollback.
+local airKey="redline.evair.v1"
+local defaults,off="11110"..string.rep("1",12).."0",string.rep("0",#rows)
 local flags,master=defaults,true
 local ok,saved=pcall(function() return db.get(key) end)
-if ok and type(saved)=="string" and #saved==#rows+2 and saved:match("^R[01]+$") then
+if ok and type(saved)=="string" and #saved==19 and saved:match("^R[01]+$") then
     master=saved:sub(2,2)=="1"
-    flags=saved:sub(3)
+    flags=saved:sub(3).."0"
 end
+local readAir,savedAir=pcall(function() return db.get(airKey) end)
+if readAir and savedAir=="1" then flags=flags:sub(1,17).."1" end
+local saveAir=false
 local send,save=true,false
 local initialized,changed=false,false
 local compatKey="redline.compat.v1"
@@ -38,7 +43,11 @@ local function setMode(n)
 end
 local function notice(msg)
     vise.log("[Redline] "..msg)
-    if type(vise.toast)=="function" then pcall(vise.toast,"Redline - "..msg,5) end
+    local ui=vise.gameui
+    if ui and type(ui.notice)=="function" and type(ui.available)=="function" then
+        local ok,ready=pcall(ui.available)
+        if ok and ready then pcall(ui.notice,"toast","Redline",msg,nil,5) end
+    end
 end
 local reported=false
 bus.on("redline.install",function(result)
@@ -50,7 +59,7 @@ bus.on("redline.install",function(result)
     if bit32.band(n,1)~=0 then table.insert(missing,"EngineToneAudio") end
     if bit32.band(n,2)~=0 then table.insert(missing,"OverrunAudio") end
     if bit32.band(n,4)~=0 then table.insert(missing,"suite files") end
-    notice("Check "..table.concat(missing,", ")..". Install the full base, then the update.")
+    notice("Check "..table.concat(missing,", ")..". Install the latest full Redline download.")
 end)
 local elapsed,scan=0,1
 local times={0,1,5}
@@ -86,7 +95,9 @@ local function refresh() send=true end
 bus.on("redline.request",refresh)
 bus.on("overrun.renderer",refresh)
 local function publish(bits)
-    bus.emit("redline.options",bits)
+    bus.emit("redline.options",bits:sub(1,17))
+    -- Only the optional EV air layer. The synth ramps it without restarting the motor.
+    bus.emit("enginetone.motion",(bits:sub(9,9)=="1" and bits:sub(18,18)=="1") and "A1" or "A0")
     bus.emit("redline.boost","B"..bits:sub(10,14))
 end
 local function enabled(i)
@@ -98,11 +109,12 @@ local function change(i,on)
     if i==0 then master=on else
         flags=flags:sub(1,i-1)..(on and "1" or "0")..flags:sub(i+1)
     end
-    send,save=true,true
+    send=true
+    if i==18 then saveAir=true else save=true end
 end
 local function restore()
     setMode(0)
-    flags,master,send,save=defaults,true,true,true
+    flags,master,send,save,saveAir=defaults,true,true,true,true
 end
 
 
@@ -117,10 +129,11 @@ end
 bus.on("redline.edit",function(mask)
     if type(mask)~="string" then return end
     local mode=nil
-    if #mask==#rows+3 and mask:match("^C[012]") then
+    if (#mask==#rows+3 or #mask==#rows+2) and mask:match("^C[012]") then
         mode=tonumber(mask:sub(2,2))
         mask=mask:sub(3)
     end
+    if #mask==18 then mask=mask.."." end -- previous panel, no EV field
     if #mask~=#rows+1 or not mask:match("^[01.]+$") then return end
     if mode then setMode(mode) end
     for i=0,#rows do
@@ -139,12 +152,12 @@ local function extensions()
     local p=candidate:add_menu("ywsav.redline","Redline Suite","Engine, exhaust, rev matching and boost")
     p:add_toggle("master","Enable Redline","Keep individual choices when off.",master,function(v) change(0,v) end)
     for _,i in order do
-        p:add_toggle("option"..i,rows[i],"",enabled(i),function(v) change(i,v) end)
+        p:add_toggle("option"..i,rows[i],i==18 and "Optional air sound under load. Requires Electric motors." or "",enabled(i),function(v) change(i,v) end)
     end
     p:add_action("compat",compatLabel(),"Auto detects KZIOX. Share holds exhaust and turbo. Full uses your saved choices.",function()
         setMode((compat+1)%3)
     end)
-    p:add_action("reset","Restore defaults","Reset settings. Downshift blips default to off.",function()
+    p:add_action("reset","Restore defaults","Reset settings. Downshift blips and EV intake default to off.",function()
         restore()
         p:set_toggle("master",true)
         for _,i in order do p:set_toggle("option"..i,enabled(i)) end
@@ -238,7 +251,7 @@ vise.on_tick(function(dt)
     pcall(bus.emit,"redline.panel","C"..tostring(compat)..(detected and "1" or "0"))
     pcall(bus.emit,"redline.panel",snapshot())
     local bits=master and flags or off
-    if sharing() then bits="0000"..bits:sub(5,9).."00"..bits:sub(12,12).."00000" end
+    if sharing() then bits="0000"..bits:sub(5,9).."00"..bits:sub(12,12).."00000"..bits:sub(18,18) end
     if not pcall(publish,bits) then
         vise.log("[Redline] Settings event failed")
         return
@@ -249,9 +262,15 @@ vise.on_tick(function(dt)
         local written=pcall(function() db.set(compatKey,selected) assert(db.get(compatKey)==selected) end)
         vise.log("[Redline] "..compatLabel()..(written and " saved" or " session only"))
     end
+    if saveAir then
+        saveAir=false
+        local v=flags:sub(18,18)
+        local written=pcall(function() db.set(airKey,v) assert(db.get(airKey)==v) end)
+        vise.log("[Redline] EV intake "..(v=="1" and "ON" or "OFF")..(written and " saved" or " session only"))
+    end
     if save then
         save=false
-        local value=snapshot()
+        local value=snapshot():sub(1,19)
         local written=pcall(function() db.set(key,value) assert(db.get(key)==value) end)
         vise.log(written and "[Redline] Saved "..value or "[Redline] Applied for this session only")
     end
@@ -262,4 +281,4 @@ vise.on_unload(function(reason)
     announce()
     pcall(publish,defaults)
 end)
-vise.log("[Redline] Suite 1.0.6 ready (dual menu)")
+vise.log("[Redline] Suite 1.0.7 ready (dual menu)")
