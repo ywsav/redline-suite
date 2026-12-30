@@ -19,6 +19,14 @@ local CONFIG = {
     near = 5, far = 35,
     stageGain = {1, 1.04, 1.08, 1.13, 1.18},
     exhaustGain = {stock = 1, small = 1.01, bolted = 1.04, sport = 1.04, street = 1.08},
+    trafficVolume = 0.25, -- base gain for ambient traffic (replaces 0.55; <=0 disables traffic scan)
+    trafficCabinThird = 0.55, -- cabin attenuation when player is inside a vehicle (3rd-person)
+    trafficCabinFirst = 0.38, -- cabin attenuation when player is inside a vehicle (1st-person)
+    trafficRadius = 24, -- nearby traffic scan radius (m)
+    trafficKeepRadius = 26, -- nearby traffic keep-alive radius (m)
+    trafficRolloffPower = 2.2, -- nonlinear distance rolloff exponent
+    trafficMinSoftnessStock = 0.38, -- minimum roadMix softness for stock traffic
+    trafficMinSoftnessTuned = 0.18, -- minimum roadMix softness for tuned traffic
 }
 local ENGINE_STAGE = {[0x04BF7D0E] = 3, [0x05F7B77F] = 4, [0x1046941C] = 2, [0x11EDCF6B] = 3, [0x194A586E] = 3, [0x1D07C02C] = 1, [0x1E8930A1] = 1, [0x202B6BE6] = 2, [0x2711E7F7] = 3, [0x2894C4FC] = 4, [0x2D588206] = 4, [0x55231E1C] = 3, [0x71F2D7BB] = 1, [0x77B196AF] = 1, [0x78871B1F] = 3, [0x83FD8E1A] = 4, [0x84E1FD99] = 2, [0x86E837E1] = 4, [0x86EB3522] = 2, [0x93CC2DB7] = 3, [0xA06346E5] = 2, [0xA4136F72] = 3, [0xA6445F6C] = 1, [0xA80762F2] = 2, [0xAD4B8624] = 1, [0xAF0083DC] = 4, [0xB2780ACF] = 2, [0xB46A82A2] = 4, [0xC0B22743] = 1, [0xC2FB98DA] = 3, [0xD11FCC53] = 1, [0xD4AA3C37] = 4, [0xDF3A6888] = 2, [0xE138DC3E] = 1, [0xEE815092] = 4, [0xEFEB79A3] = 2}
 local EXHAUST = {[0x5B52408D] = "small", [0x535F9F88] = "bolted", [0xA88C59EC] = "street"}
@@ -1694,6 +1702,17 @@ function near.point(h,x,y,z)
     if not (a and b and c) then return math.huge end
     return (a-x)^2+(b-y)^2+(c-z)^2,a-x,b-y
 end
+function near.range(h)
+    local a,b,c=read("ENTITY::GET_ENTITY_COORDS","h,b->v3",h,true)
+    if not (a and b and c) then return math.huge end
+    local dCam=(a-near.x)^2+(b-near.y)^2+(c-near.z)^2
+    local dUse=dCam
+    if near.px and near.py and near.pz then
+        local dPlayer=(a-near.px)^2+(b-near.py)^2+(c-near.pz)^2
+        if dPlayer>dUse then dUse=dPlayer end
+    end
+    return dUse,a-near.x,b-near.y,dCam
+end
 function near.cancel()
     near.rev=nil
     if near.live then
@@ -1715,6 +1734,7 @@ function near.set(h,kind)
 end
 function near.open(ped)
     near.scan=now+.6
+    if CONFIG.trafficVolume<=0 then return end
     buffer.fill(near.out,0,0)
     local ok=pcall(native.call,"PED::GET_PED_NEARBY_VEHICLES","h,buf->",ped,near.out)
     if not ok then return end
@@ -1722,10 +1742,14 @@ function near.open(ped)
     if addr<65536 or addr>=140737488355328 then return end
     local success,list=pcall(vise.memory.read,addr,0x28+32*16)
     if not success or typeof(list)~="buffer" or buffer.len(list)<552 or buffer.readu32(list,16)~=16 then return end
+    local scanR=CONFIG.trafficRadius
     near.list,near.index,near.count=list,0,math.min(32,buffer.readu32(list,8))
-    near.best,near.dist=nil,32*32
+    near.best,near.dist=nil,scanR*scanR
 end
 function near.pick(ped,car)
+    if CONFIG.trafficVolume<=0 then
+        near.pending,near.list,near.best=nil,nil,nil return
+    end
     local q=near.pending
     if q and (car~=q.own or not near.responses or not suiteIce or CONFIG.suiteGain<=0) then
         near.pending,near.list=nil,nil return
@@ -1754,7 +1778,7 @@ function near.pick(ped,car)
             d=near.point(h,q.x,q.y,q.z)
             if d>18*18 or (#q.choices>=4 and d>=q.choices[4].d) then continue end
         else
-            d=near.point(h,near.x,near.y,near.z)
+            d=near.range(h)
             if h==near.car then d*=.75 end
             if d>=near.dist then continue end
         end
@@ -1870,6 +1894,9 @@ function near.replyMix(rpm,gas,level,driver,v,d)
     return output,math.max(gas,pull*(.60+.32*q.effort)),math.min(.70,level*(1+1.1*w))
 end
 function near.tick()
+    if CONFIG.trafficVolume<=0 then
+        near.pending=nil near.cancel() return
+    end
     if near.pending and now>near.pending.expires then
         log("rev reply skipped: no eligible nearby engine, finalists="..near.pending.checked)
         near.pending,near.list=nil,nil
@@ -1887,6 +1914,9 @@ function near.tick()
         near.ride=read("PED::GET_VEHICLE_PED_IS_USING","h,b->h",near.ped,false)
         near.x,near.y,near.z=read(CAM_POS,"->v3")
         if not (near.x and near.y and near.z) then near.ped,near.pending=nil,nil near.cancel() return end
+        local anchor=valid(near.ride) and near.ride or near.ped
+        near.px,near.py,near.pz=read("ENTITY::GET_ENTITY_COORDS","h,b->v3",anchor,true)
+        near.firstPerson=valid(near.ride) and read("CAMERA::_IS_IN_FULL_FIRST_PERSON_MODE","->b")==true or false
     end
     if not near.ped then return end
     if not near.rev then
@@ -1905,11 +1935,13 @@ function near.tick()
         or read("VEHICLE::GET_IS_VEHICLE_ENGINE_RUNNING","h->b",h)~=true then near.cancel() return end
     local key=read("ENTITY::GET_ENTITY_MODEL","h->u64",h)
     if type(key)~="string" or (drive.resolve(string.upper(key)) or electric[string.upper(key)])~=k then near.cancel() return end
-    local d,a,b=near.point(h,near.x,near.y,near.z)
-    if not (d<35*35) then near.cancel() return end
-    d=math.sqrt(d)
+    local keepR=CONFIG.trafficKeepRadius
+    local dSq,a,b,dCamSq=near.range(h)
+    if not (dSq<keepR*keepR) then near.cancel() return end
+    local d=math.sqrt(dSq)
+    local dCam=math.sqrt(dCamSq)
     local _,_,yaw=read(CAM_ROT,"i32->v3",2)
-    local side=math.clamp((a*math.cos(yaw or 0)+b*math.sin(yaw or 0))/math.max(1,d),-1,1)
+    local side=math.clamp((a*math.cos(yaw or 0)+b*math.sin(yaw or 0))/math.max(1,dCam),-1,1)
     local v=read("ENTITY::GET_ENTITY_SPEED","h->f32",h)
     if not (v and v>=0 and v<160) then near.cancel() return end
     local driver=read(SEAT,"h,i32->h",h,-1)
@@ -1931,10 +1963,12 @@ function near.tick()
         if near.hex and vise.events and vise.events.emit then pcall(vise.events.emit,"redline.near",near.hex) end
         near.extended=false
         near.softness=nil
+        near.minSoftness=nil
         if evMode then near.id,near.volume,near.cam=k,1,0
         else
             local p=parts(h,k)
             near.softness=p.softness
+            near.minSoftness=(p.stage==0 and p.exhaust=="stock") and CONFIG.trafficMinSoftnessStock or CONFIG.trafficMinSoftnessTuned
             near.id=p.pilot or drive.wave(k,p,false)
             near.extended=p.pilot and p.pilot>=100
             near.boost=key:match("^0[xX](%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x)$")
@@ -1947,16 +1981,25 @@ function near.tick()
             near.at=now+15
         end
     end
+    local rolloff=math.clamp((keepR-d)/math.max(1,keepR-4),0,1)^CONFIG.trafficRolloffPower
     if near.boost and vise.events and vise.events.emit then
-        pcall(vise.events.emit,"redline.boost",near.boost..string.format("%04X%02X%03X%02X%X",math.floor(rpm+.5),math.floor(gas*100+.5),math.floor(v*10+.5),math.floor(80.5+72*side),math.floor(15*math.clamp((35-d)/31,0,1)+.5)))
+        pcall(vise.events.emit,"redline.boost",near.boost..string.format("%04X%02X%03X%02X%X",math.floor(rpm+.5),math.floor(gas*100+.5),math.floor(v*10+.5),math.floor(80.5+72*side),math.floor(15*rolloff+.5)))
     end
     if CONFIG.suiteGain<=0 or (not evMode and not suiteIce) then
         if near.audible then motion("N0") near.audible=false end
         return
     end
     near.audible=true
-    local level=near.volume*.55*math.clamp((35-d)/31,0,1)
-    if near.softness then gas,level=drive.roadMix(gas,level,near.softness) end
+    local cabin=1
+    if valid(near.ride) then
+        cabin=near.firstPerson and CONFIG.trafficCabinFirst or CONFIG.trafficCabinThird
+    end
+    local level=near.volume*CONFIG.trafficVolume*cabin*rolloff
+    local soft=near.softness
+    if not near.rev and near.minSoftness then
+        soft=math.max(soft or 0,near.minSoftness)
+    end
+    if soft and soft>0 then gas,level=drive.roadMix(gas,level,soft) end
     if drive.character==2 then gas+=.28*gas*(1-gas) end
     if near.rev then rpm,gas,level=near.replyMix(rpm,gas,level,driver,v,d) end
     motion(string.format(near.extended and "M%d %d %d %d %d %d" or "N%d %d %d %d %d %d",near.id,math.floor(rpm+.5),math.floor(100*gas+.5),math.floor(1000*level+.5),math.floor(72*side+.5),near.cam))
@@ -2020,6 +2063,38 @@ if vise.events and vise.events.on and vise.events.emit then
         if not suiteStart then cancelStart() end
         if not suiteEdge then resetDelivery() end
         if not suiteEv then stopMotor() end
+    end)
+    vise.events.on("redline.traffic",function(raw)
+        if type(raw)~="string" then return end
+        local vals={}
+        for tok in string.gmatch(raw,"([^,]+)") do
+            local n=tonumber(tok)
+            if not n or n~=n or n==math.huge or n==-math.huge then return end
+            table.insert(vals,n)
+        end
+        if #vals~=8 then return end
+        local vol=math.clamp(vals[1],0,1)
+        local c3=math.clamp(vals[2],0.05,1.5)
+        local c1=math.clamp(vals[3],0.05,1.5)
+        local rad=math.clamp(vals[4],8,60)
+        local keep=math.max(rad+1,math.clamp(vals[5],10,64))
+        local pwr=math.clamp(vals[6],0.5,5.0)
+        local softStock=math.clamp(vals[7],0,1)
+        local softTuned=math.clamp(vals[8],0,1)
+        CONFIG.trafficVolume=vol
+        CONFIG.trafficCabinThird=c3
+        CONFIG.trafficCabinFirst=c1
+        CONFIG.trafficRadius=rad
+        CONFIG.trafficKeepRadius=keep
+        CONFIG.trafficRolloffPower=pwr
+        CONFIG.trafficMinSoftnessStock=softStock
+        CONFIG.trafficMinSoftnessTuned=softTuned
+        near.parts=0
+        if vol<=0 then
+            near.pending=nil
+            near.cancel()
+            near.audible=false
+        end
     end)
     pcall(vise.events.emit,"redline.request",true)
 end
