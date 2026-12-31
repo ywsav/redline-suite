@@ -1,0 +1,63 @@
+name: Linux test report
+description: Tell me how the Redline Linux test build ran for you. Good and bad reports both help.
+title: "[Linux] "
+body:
+  - type: markdown
+    attributes:
+      value: "This is for the native Linux test build only (one car, the Annis Elegy). Copy `vise.log` before you start the game again, and take out personal info such as your user name."
+  - type: dropdown
+    id: result
+    attributes:
+      label: What happened?
+      options:
+        - It works and sounds right
+        - It works but sounds wrong
+        - No Redline sound
+        - Crash or freeze
+        - Sound will not stop
+        - Bad frame times
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Distro and version
+      placeholder: Arch, Fedora 43, SteamOS...
+    validations:
+      required: true
+  - type: input
+    id: runner
+    attributes:
+      label: Runner and version
+      placeholder: PengVIn and its version
+    validations:
+      required: true
+  - type: input
+    id: vise
+    attributes:
+      label: VISE version
+      description: It is at the top of vise.log.
+    validations:
+      required: true
+  - type: dropdown
+    id: audio
+    attributes:
+      label: Audio system
+      options: [PipeWire, PulseAudio, Not sure]
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What did you hear or see, and when?
+      description: Say if you were inside or outside the car, which engine upgrade it had, and what you did just before. Clips help.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: vise.log
+      description: Drag the file here or paste it.
+    validations:
+      required: true

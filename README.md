@@ -185,7 +185,7 @@ Older changes are in the [changelog](CHANGELOG.md) and on the [releases page](ht
 - **The Annis Elegy (Skyline) sound is experimental and still a work in progress.** Tell me what sounds off on [Discord](https://discord.gg/Pkmt8JjHfd).
 - With side pipes on the Phoenix, a flame can still come out of the rear.
 - Do not run another engine or exhaust mod on the same car.
-- This is a Windows release. There is no native Linux version.
+- This is a Windows release. A separate [native Linux test build](https://github.com/ywsav/redline-suite/releases/tag/v1.1.3-linux.1) covers one car, the Annis Elegy, and needs testers. It is not a finished Linux version.
 
 ## The menu
 

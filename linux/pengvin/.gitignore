@@ -1,0 +1,6 @@
+*.bin
+*.so
+*.exe
+verify
+simulate
+dist/
