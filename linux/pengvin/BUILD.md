@@ -11,7 +11,7 @@ set -eu
 echo "bc106c080c6442e6beee2e9bb582dde9330d77eb822eb0e13a56eb8b4abf3c96  rb26_kcm.bin" | sha256sum -c -
 zig c++ -std=c++20 -O2 -target x86_64-linux-gnu.2.31 -mcpu=baseline -shared -fPIC -fvisibility=hidden -fno-exceptions -fno-rtti -I"$SDK" pilot.cpp -o libRedlinePengvin.so -ldl -lpthread -s
 zig c++ -std=c++20 -O2 -I"$SDK" test.cpp -o verify && ./verify
-zig c++ -std=c++20 -O2 -I"$SDK" pulse_test.cpp -o simulate && ./simulate
+# Windows only: zig c++ -std=c++20 -O2 -I"$SDK" pulse_test.cpp -o simulate && ./simulate
 python3 package.py ./dist
 ```
 
