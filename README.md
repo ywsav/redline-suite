@@ -25,6 +25,13 @@ Engine sound, turbo, supercharger, exhaust pops, flames and downshifts for GTA V
 - **Quiet cutscenes.** Engine sound no longer cuts in.
 - **Annis Elegy (Skyline):** still experimental and a work in progress.
 
+### What I took out
+
+- **Custom engine sound on nine vehicles.** They use the game's own engine sound again: Sanchez, Manchez, FCR 1000, Alvino V1, Sovereign 107 and four diesel trucks (spawn names bison, bison3800, bison4 and patriot3).
+- **4,590 old engine recordings** that Redline no longer uses, about 452 MB.
+- **The separate M4 and Charger pack.** Both are built in now.
+- **The Phone Unlock zip** is no longer inside the full download. You can still save it from **Manager > Help & logs**.
+
 ## Control your car's sound from your phone
 
 Open **Redline Audio** on your in-game phone, then **Audio mixer**. Want more supercharger whine without louder pops? Turn each one up or down on its own. You can also change drive modes, flames and how people react.

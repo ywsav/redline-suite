@@ -6,7 +6,6 @@
 - New start-up and after-shift detail for 119 profiles, inside and outside the car. It is made from each car's existing engine sounds.
 - The 2019 Charger (Buffalo 6) and BMW M4 G82 (Cypher) profiles are now in the main download. Do not reinstall the old optional pack.
 - Deeper Corvette sound for the Coquette D10. Custom sound for the Blazer 4 and Carbon RS.
-- Nine vehicles, including the Sanchez and FCR 1000, use the game's own engine sound.
 - Traffic and player engine sound now stay quiet during cutscenes.
 - The Annis Elegy (Skyline) sound is still experimental and a work in progress.
 
@@ -19,6 +18,13 @@
 - The Redline Audio phone app loads earlier when the game starts.
 - Manager 1.0.9 backs up and removes 4,590 engine recordings that Redline no longer uses, about 452 MB. Files you edited are kept.
 - Manager 1.0.9 warns you if Kerosene's Everyone Ignores You is on, because it stops people reacting.
+
+**Taken out**
+
+- **Custom engine sound on nine vehicles.** They use the game's own engine sound again: Sanchez, Manchez, FCR 1000, Alvino V1, Sovereign 107 and four diesel trucks (spawn names bison, bison3800, bison4 and patriot3).
+- **4,590 old engine recordings** that Redline no longer uses, about 452 MB.
+- **The separate M4 and Charger pack.** Both are built in now.
+- **The Phone Unlock zip** is no longer inside the full download. You can still save it from **Manager > Help & logs**.
 
 **Known limits**
 
