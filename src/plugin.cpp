@@ -25,6 +25,7 @@
 
 #include "suite_volume.hpp"
 #include "cars.hpp"
+#include "redline_i18n.hpp"
 
 #define SPOOL_VERSION "0.35-blend.2"
 
@@ -47,6 +48,7 @@ constexpr uint32_t kSlotEngine = 0x1324C9DA, kSlotInduction = 0xDA2AA669, kSlotI
 struct Settings {
     Levels lv;
     bool on = true, factory = true;
+    std::string lang;
     std::map<uint64_t, int> cars;  // -1: never
 };
 
@@ -123,6 +125,10 @@ Settings read_settings() {
         if (section == "[cars]") {
             const int kind = v == "turbo" ? 1 : v == "twinturbo" ? 2 : v == "diesel" ? 3 : v == "supercharger" ? 4 : v == "roots" ? 5 : v == "centrifugal" ? 6 : v == "off" ? -1 : 0;
             if (kind) s.cars[model_key(k)] = kind;
+            continue;
+        }
+        if ((section.empty() || section == "[sound]" || section == "[language]") && (k == "language" || k == "lang")) {
+            s.lang = redline_i18n::parse_ini_language(v);
             continue;
         }
         const float x = std::clamp(static_cast<float>(atof(v.c_str())), 0.f, 4.f);
@@ -255,9 +261,13 @@ const char* play(Player& p) {
             if (GetFileAttributesExW(g.ini, GetFileExInfoStandard, &a)) seen = a.ftLastWriteTime;
             while (!p.lost && WaitForSingleObject(g.stop, 1000) == WAIT_TIMEOUT) {
                 panel::discoverSony();
-                if (!GetFileAttributesExW(g.ini, GetFileExInfoStandard, &a) || !CompareFileTime(&a.ftLastWriteTime, &seen)) continue;
+                if (!GetFileAttributesExW(g.ini, GetFileExInfoStandard, &a) || !CompareFileTime(&a.ftLastWriteTime, &seen)) {
+                    redline_i18n::poll_vise_menu_only(g.ini);
+                    continue;
+                }
                 seen = a.ftLastWriteTime;
                 Settings s = read_settings();
+                redline_i18n::poll_host_sources(g.ini, s.lang, false);
                 AcquireSRWLockExclusive(&g.lock);
                 g.set = std::move(s);
                 ReleaseSRWLockExclusive(&g.lock);
@@ -744,6 +754,10 @@ void VISE_CALL arm_shifts(void*,vise_str_view_t,vise_str_view_t payload) {
     logf(VISE_LOG_INFO,"Overrun aggressive downshifts %s",g.armed?"armed":"off");
 }
 void VISE_CALL on_tick(void*, double) {
+    char hostLang[32];
+    if (redline_i18n::take_host_broadcast_json(hostLang, sizeof hostLang)) {
+        (void)g.host.emit_event("redline.lang.host", hostLang);
+    }
     panel::tick();
     inventory::report();
     // Read-only presence check. Never load, patch or unload another mod.
@@ -862,6 +876,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
     inventory::code=0; inventory::request=false;
     find_ini();
     g.set = read_settings();
+    redline_i18n::poll_host_sources(g.ini, g.set.lang, true);
     g.stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g.nitrousUntil.store(0); g.quietUntil.store(0); g.suite.store(31); g.trims.store(0xAAAA); suite_volume::goal.store(0xAA);
     if(g.host.subscribe_event("redline.boost",redline,nullptr,&g.redSub)!=VISE_OK)

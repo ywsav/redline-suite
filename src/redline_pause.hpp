@@ -13,26 +13,30 @@ constexpr unsigned all = (1u<<switchCount)-1;
 constexpr unsigned modeMask=3u<<switchCount;
 bool detected=false;
 constexpr unsigned sharedMask=(1u<<1)|(1u<<2)|(1u<<3)|(1u<<4)|(1u<<10)|(1u<<11)|(1u<<13)|(1u<<14)|(1u<<15)|(1u<<16)|(1u<<17);
-constexpr const char* modes[]={"AUTO","SHARE","FULL"};
 constexpr unsigned defaults = all & ~((1u<<5)|(1u<<18)); // rev match and EV intake default off
 enum Key : unsigned { Up=1, Down=2, Left=4, Right=8, Accept=16, Back=32 };
-struct Row { int bit; const char* label; const char* group; };
+struct Row { int bit; redline_i18n::Group group; };
 constexpr Row rows[] = {
-    {0,"Enable Redline","SUITE"},
-    {1,"Launch control pops","EXHAUST"}, {2,"Lift-off pops and anti-lag","EXHAUST"},
-    {15,"Shift pops","EXHAUST"}, {16,"Rev limiter pops","EXHAUST"},
-    {13,"Exhaust burble","EXHAUST"}, {3,"Exhaust flames","EXHAUST"},
-    {17,"Big flames","EXHAUST"}, {4,"Traffic pops","EXHAUST"},
-    {5,"Downshift rev-match blips","DRIVETRAIN"}, {6,"Engine running sound","DRIVETRAIN"},
-    {7,"Engine starts","DRIVETRAIN"}, {8,"Lift and shift accents","DRIVETRAIN"},
-    {9,"Electric motors","DRIVETRAIN"}, {18,"EV intake sound","DRIVETRAIN"}, {10,"Turbo whistle and spool","FORCED INDUCTION"},
-    {11,"Blow-off valve","FORCED INDUCTION"}, {14,"Turbo flutter","FORCED INDUCTION"},
-    {12,"Supercharger whine","FORCED INDUCTION"}, {20,"Exhaust heat glow","EXHAUST HEAT"}, {21,"Hot exhaust smoke","EXHAUST HEAT"},
-    {29,"Redline volume","VOLUME"}, {22,"Engine and starts","VOLUME"}, {23,"Player pops","VOLUME"}, {24,"Turbo spool","VOLUME"},
-    {25,"Supercharger","VOLUME"}, {26,"Blow-off and flutter","VOLUME"}, {27,"Downshift blips","VOLUME"},
-    {19,"Exhaust compatibility","SUITE"}, {-1,"Restore defaults","SUITE"}
+    {0,redline_i18n::Group::Suite},
+    {1,redline_i18n::Group::Exhaust}, {2,redline_i18n::Group::Exhaust},
+    {15,redline_i18n::Group::Exhaust}, {16,redline_i18n::Group::Exhaust},
+    {13,redline_i18n::Group::Exhaust}, {3,redline_i18n::Group::Exhaust},
+    {17,redline_i18n::Group::Exhaust}, {4,redline_i18n::Group::Exhaust},
+    {5,redline_i18n::Group::Drivetrain}, {6,redline_i18n::Group::Drivetrain},
+    {7,redline_i18n::Group::Drivetrain}, {8,redline_i18n::Group::Drivetrain},
+    {9,redline_i18n::Group::Drivetrain}, {18,redline_i18n::Group::Drivetrain},
+    {10,redline_i18n::Group::ForcedInduction},
+    {11,redline_i18n::Group::ForcedInduction}, {14,redline_i18n::Group::ForcedInduction},
+    {12,redline_i18n::Group::ForcedInduction},
+    {20,redline_i18n::Group::ExhaustHeat}, {21,redline_i18n::Group::ExhaustHeat},
+    {29,redline_i18n::Group::Volume}, {22,redline_i18n::Group::Volume},
+    {23,redline_i18n::Group::Volume}, {24,redline_i18n::Group::Volume},
+    {25,redline_i18n::Group::Volume}, {26,redline_i18n::Group::Volume},
+    {27,redline_i18n::Group::Volume},
+    {19,redline_i18n::Group::Suite}, {-1,redline_i18n::Group::Suite}
 };
 constexpr int count = int(sizeof rows/sizeof *rows), visible = 9;
+static_assert(count == int(redline_i18n::kPauseRowCount), "Pause row table must match redline_i18n::kPauseRowCount");
 struct Navigation {
     int cursor=0, first=0;
     unsigned previous=0, held=0, opening=0;
@@ -150,8 +154,359 @@ bool attached=false;
 int32_t lastTime=0;
 unsigned advances=0;
 uint64_t opened=0;
+
+// Dynamic single-canvas Win32 GDI -> VISE ABI 1.10 RGBA8888 non-ASCII text renderer.
+// Pure-ASCII locales (such as default English "en") bypass this completely and stay on
+// VISE's native draw_text_px fast path with zero canvas slots or GDI calls.
+// Non-ASCII locales use at most 1 canvas from VISE's 16-canvas pool while open,
+// re-rasterizing only on state/lang/size/ctx changes, and releasing immediately on close.
+struct TextItem {
+    float a=0, b=0, px=20, maxW=0, pillCenterY=-1.f;
+    const char* str="";
+    int weight=VISE_TEXT_WEIGHT_SEMIBOLD;
+    bool dark=false, right=false, dim=false;
+};
+
+bool itemsHaveNonAscii(const TextItem* items, int itemCount) noexcept {
+    for (int i = 0; i < itemCount; ++i) {
+        if (items[i].str && redline_i18n::has_non_ascii(items[i].str)) return true;
+    }
+    return false;
+}
+
+struct PanelTextCanvas {
+    static constexpr uint32_t kMaxDim = 1024u;
+    static constexpr uint8_t kMaxFailures = 4u;
+    static constexpr uint64_t kCooldownMs = 2000u;
+
+    void* ctx = nullptr;
+    uint32_t id = 0, w = 0, h = 0;
+    std::atomic<bool> live{false};
+
+    // Cached render state key (including drawnLang) so idle frames perform zero GDI calls or uploads.
+    uint8_t drawnLang = 0xFFu;
+    int drawnCursor = -1, drawnFirst = -1;
+    unsigned drawnValues = ~0u;
+    bool drawnConfirm = false, drawnDetected = false;
+    char drawnMasterLevel = 0;
+    char drawnMixState[8]{};
+
+    // Circuit breaker for hosts where create_canvas / draw_canvas returns 0.
+    void* breakerCtx = nullptr;
+    uint8_t failures = 0;
+    uint64_t cooldownUntil = 0;
+    bool loggedFallback = false;
+
+    uint8_t* rgba = nullptr;
+    size_t rgbaCap = 0;
+
+    ~PanelTextCanvas() { freeBuffer(); }
+    void freeBuffer() { delete[] rgba; rgba = nullptr; rgbaCap = 0; }
+    bool ensureBuffer(size_t needed) {
+        if (needed <= rgbaCap) return true;
+        delete[] rgba;
+        rgba = new (std::nothrow) uint8_t[needed];
+        rgbaCap = rgba ? needed : 0;
+        return rgba != nullptr;
+    }
+    void invalidateState() {
+        drawnLang = 0xFFu;
+        drawnCursor = -1;
+        drawnFirst = -1;
+    }
+    void resetHandles() {
+        ctx = nullptr;
+        id = 0;
+        w = h = 0;
+        live.store(false, std::memory_order_release);
+        invalidateState();
+        freeBuffer();
+    }
+    void destroy(const vise_draw_api_v1* d) {
+        if (id != 0 && d && d->ctx == ctx &&
+            d->size >= offsetof(vise_draw_api_v1, destroy_canvas) + sizeof(void*) &&
+            d->destroy_canvas) {
+            d->destroy_canvas(d->ctx, id);
+        }
+        id = 0;
+        ctx = nullptr;
+        w = h = 0;
+        live.store(false, std::memory_order_release);
+        invalidateState();
+    }
+    void noteFailure(const vise_draw_api_v1* d, uint64_t now, bool immediate, const char* why) {
+        if (breakerCtx != (d ? d->ctx : nullptr)) {
+            breakerCtx = d ? d->ctx : nullptr;
+            failures = 0;
+            cooldownUntil = 0;
+        }
+        if (failures < 255) ++failures;
+        if (!loggedFallback) {
+            loggedFallback = true;
+            logf(VISE_LOG_INFO, "Redline pause CJK canvas unavailable (%s); falling back to host text", why);
+        }
+        if (immediate || failures >= kMaxFailures) {
+            cooldownUntil = now + kCooldownMs;
+            destroy(d);
+        }
+    }
+
+    static HFONT makeCjkFont(int heightPx, int viseWeight, const wchar_t* face) {
+        const int fw = viseWeight >= VISE_TEXT_WEIGHT_BOLD ? FW_BOLD
+                     : viseWeight >= VISE_TEXT_WEIGHT_SEMIBOLD ? FW_SEMIBOLD : FW_NORMAL;
+        return CreateFontW(-std::max(8, heightPx), 0, 0, 0, fw, FALSE, FALSE, FALSE,
+                           DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                           ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, face);
+    }
+
+    static const wchar_t* selectFontFace(HDC hdc, redline_i18n::Lang lang) {
+        size_t faceCount = 0;
+        const wchar_t* const* faces = redline_i18n::font_candidates(lang, faceCount);
+        const wchar_t probe = redline_i18n::font_probe_glyph(lang);
+        for (size_t i = 0; i < faceCount; ++i) {
+            HFONT f = makeCjkFont(20, VISE_TEXT_WEIGHT_REGULAR, faces[i]);
+            if (!f) continue;
+            HGDIOBJ prev = SelectObject(hdc, f);
+            WORD gi = 0xFFFFu;
+            const bool hasGlyph =
+                GetGlyphIndicesW(hdc, &probe, 1, &gi, GGI_MARK_NONEXISTING_GLYPHS) == 1u &&
+                gi != 0xFFFFu;
+            SelectObject(hdc, prev);
+            DeleteObject(f);
+            if (hasGlyph) return faces[i];
+        }
+        return faceCount > 0 ? faces[0] : L"Microsoft YaHei UI";
+    }
+
+    bool rasterize(uint32_t cw, uint32_t ch, float cs, redline_i18n::Lang lang,
+                   const TextItem* items, int itemCount) {
+        const size_t totalBytes = static_cast<size_t>(cw) * static_cast<size_t>(ch) * 4u;
+        if (!ensureBuffer(totalBytes)) return false;
+        std::memset(rgba, 0, totalBytes);
+
+        HDC hdc = CreateCompatibleDC(nullptr);
+        if (!hdc) return false;
+
+        BITMAPINFO bmi{};
+        bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        bmi.bmiHeader.biWidth = static_cast<LONG>(cw);
+        bmi.bmiHeader.biHeight = -static_cast<LONG>(ch); // top-down DIB
+        bmi.bmiHeader.biPlanes = 1;
+        bmi.bmiHeader.biBitCount = 32;
+        bmi.bmiHeader.biCompression = BI_RGB;
+
+        void* rawBits = nullptr;
+        HBITMAP bmp = CreateDIBSection(hdc, &bmi, DIB_RGB_COLORS, &rawBits, nullptr, 0);
+        if (!bmp || !rawBits) {
+            if (bmp) DeleteObject(bmp);
+            DeleteDC(hdc);
+            return false;
+        }
+
+        auto* dib = static_cast<uint8_t*>(rawBits);
+        std::memset(dib, 0, totalBytes);
+        HGDIOBJ prevBmp = SelectObject(hdc, bmp);
+        SetBkMode(hdc, TRANSPARENT);
+        SetTextColor(hdc, RGB(255, 255, 255));
+
+        const wchar_t* face = selectFontFace(hdc, lang);
+        static constexpr int kMaxFontSlots = 64;
+        struct FontSlot { int px; int weight; HFONT handle; };
+        FontSlot fontCache[kMaxFontSlots]{};
+        int fontCount = 0;
+        auto getFont = [&](int px, int weight) -> HFONT {
+            px = std::clamp(px, 8, 128);
+            for (int i = 0; i < fontCount; ++i) {
+                if (fontCache[i].px == px && fontCache[i].weight == weight)
+                    return fontCache[i].handle;
+            }
+            if (fontCount >= kMaxFontSlots) return nullptr;
+            HFONT created = makeCjkFont(px, weight, face);
+            if (created) {
+                fontCache[fontCount++] = {px, weight, created};
+            }
+            return created;
+        };
+
+        HGDIOBJ origFont = nullptr;
+        bool selectedAnyFont = false;
+        wchar_t wbuf[256]{};
+
+        for (int idx = 0; idx < itemCount; ++idx) {
+            const TextItem& it = items[idx];
+            if (!it.str || !*it.str) continue;
+            const int wlen = MultiByteToWideChar(CP_UTF8, 0, it.str, -1, wbuf, 255);
+            if (wlen <= 1) continue;
+            const int charCount = wlen - 1;
+
+            int px = std::max(8, static_cast<int>(std::lround(it.px * cs)));
+            HFONT f = getFont(px, it.weight);
+            if (!f) continue;
+            HGDIOBJ prevF = SelectObject(hdc, f);
+            if (!selectedAnyFont) { origFont = prevF; selectedAnyFont = true; }
+
+            SIZE sz{};
+            if (!GetTextExtentPoint32W(hdc, wbuf, charCount, &sz) || sz.cx <= 0 || sz.cy <= 0)
+                continue;
+
+            const int maxPxW = it.maxW > 0.f ? static_cast<int>(std::lround(it.maxW * cs)) : 0;
+            if (maxPxW > 8 && sz.cx > maxPxW && px > 8) {
+                const int shrunk = std::clamp(
+                    static_cast<int>(std::floor(static_cast<float>(px) * (static_cast<float>(maxPxW) / static_cast<float>(sz.cx)))),
+                    8, px - 1);
+                if (HFONT sf = getFont(shrunk, it.weight)) {
+                    SelectObject(hdc, sf);
+                    GetTextExtentPoint32W(hdc, wbuf, charCount, &sz);
+                }
+            }
+
+            const int dx = static_cast<int>(std::lround(it.a * cs)) - (it.right ? sz.cx : 0);
+            const int dy = it.pillCenterY >= 0.f
+                ? static_cast<int>(std::lround(it.pillCenterY * cs - static_cast<float>(sz.cy) * 0.5f))
+                : static_cast<int>(std::lround(it.b * cs));
+
+            const int x0 = std::max(0, dx - 2);
+            const int y0 = std::max(0, dy - 2);
+            const int x1 = std::min(static_cast<int>(cw), dx + static_cast<int>(sz.cx) + 2);
+            const int y1 = std::min(static_cast<int>(ch), dy + static_cast<int>(sz.cy) + 2);
+            if (x0 >= x1 || y0 >= y1) continue;
+
+            for (int rowY = y0; rowY < y1; ++rowY) {
+                std::memset(dib + (static_cast<size_t>(rowY) * cw + static_cast<size_t>(x0)) * 4u,
+                            0, static_cast<size_t>(x1 - x0) * 4u);
+            }
+
+            TextOutW(hdc, dx, dy, wbuf, charCount);
+
+            const float c = it.dark ? .12f : it.dim ? .73f : .97f;
+            const float cb = std::min(1.f, c + (it.dark ? .03f : .02f));
+            const uint8_t cR = static_cast<uint8_t>(std::lround(c * 255.f));
+            const uint8_t cG = cR;
+            const uint8_t cB = static_cast<uint8_t>(std::lround(cb * 255.f));
+
+            for (int rowY = y0; rowY < y1; ++rowY) {
+                const size_t rowBase = static_cast<size_t>(rowY) * cw;
+                for (int colX = x0; colX < x1; ++colX) {
+                    const size_t p = (rowBase + static_cast<size_t>(colX)) * 4u;
+                    const uint8_t cov = std::max(dib[p], std::max(dib[p + 1], dib[p + 2]));
+                    const uint8_t dstA = rgba[p + 3];
+                    if (dstA == 0u) {
+                        // Store target RGB even on 0-alpha margin pixels to eliminate bilinear fringes.
+                        rgba[p + 0] = cR;
+                        rgba[p + 1] = cG;
+                        rgba[p + 2] = cB;
+                        rgba[p + 3] = cov;
+                    } else if (cov > 0u) {
+                        const uint32_t invA = 255u - cov;
+                        const uint32_t outA = cov + (dstA * invA + 127u) / 255u;
+                        if (outA > 0u) {
+                            rgba[p + 0] = static_cast<uint8_t>((cR * cov * 255u + rgba[p + 0] * dstA * invA) / (outA * 255u));
+                            rgba[p + 1] = static_cast<uint8_t>((cG * cov * 255u + rgba[p + 1] * dstA * invA) / (outA * 255u));
+                            rgba[p + 2] = static_cast<uint8_t>((cB * cov * 255u + rgba[p + 2] * dstA * invA) / (outA * 255u));
+                            rgba[p + 3] = static_cast<uint8_t>(std::min(255u, outA));
+                        }
+                    }
+                }
+            }
+        }
+
+        if (selectedAnyFont && origFont) SelectObject(hdc, origFont);
+        for (int i = 0; i < fontCount; ++i) {
+            if (fontCache[i].handle) DeleteObject(fontCache[i].handle);
+        }
+        SelectObject(hdc, prevBmp);
+        DeleteObject(bmp);
+        DeleteDC(hdc);
+        return true;
+    }
+
+    bool draw(const vise_draw_api_v1* d, uint64_t now, float panelX, float panelY, float s,
+              bool confirmActive, redline_i18n::Lang lang, const TextItem* items, int itemCount) {
+        if (!d || d->size < offsetof(vise_draw_api_v1, destroy_canvas) + sizeof(void*) ||
+            !d->create_canvas || !d->update_canvas || !d->draw_canvas || !d->destroy_canvas) {
+            return false;
+        }
+        if (breakerCtx == d->ctx && now < cooldownUntil) return false;
+        if (breakerCtx != d->ctx) {
+            breakerCtx = d->ctx;
+            failures = 0;
+            cooldownUntil = 0;
+        }
+
+        const float cs = std::max(0.25f, std::min(s, static_cast<float>(kMaxDim) / 960.f));
+        const uint32_t cw = std::clamp<uint32_t>(static_cast<uint32_t>(std::lround(960.f * cs)), 64u, kMaxDim);
+        const uint32_t ch = std::clamp<uint32_t>(static_cast<uint32_t>(std::lround(930.f * cs)), 64u, 992u);
+
+        bool freshlyCreated = false;
+        if (id == 0u || ctx != d->ctx || w != cw || h != ch) {
+            if (id != 0u && ctx == d->ctx) d->destroy_canvas(d->ctx, id);
+            id = d->create_canvas(d->ctx, cw, ch);
+            if (id == 0u) {
+                ctx = nullptr; w = h = 0;
+                live.store(false, std::memory_order_release);
+                noteFailure(d, now, false, "create_canvas returned 0");
+                return false;
+            }
+            ctx = d->ctx;
+            w = cw;
+            h = ch;
+            live.store(true, std::memory_order_release);
+            invalidateState();
+            freshlyCreated = true;
+        }
+
+        const uint8_t langByte = static_cast<uint8_t>(lang);
+        const bool stateChanged =
+            drawnLang != langByte ||
+            drawnCursor != nav.cursor || drawnFirst != nav.first ||
+            drawnValues != values || drawnConfirm != confirmActive ||
+            drawnDetected != detected || drawnMasterLevel != masterLevel ||
+            std::memcmp(drawnMixState, mixState, 8) != 0;
+
+        if (stateChanged) {
+            if (!rasterize(cw, ch, cs, lang, items, itemCount)) {
+                noteFailure(d, now, false, "GDI rasterize failed");
+                return false;
+            }
+            const size_t totalBytes = static_cast<size_t>(cw) * static_cast<size_t>(ch) * 4u;
+            if (!d->update_canvas(d->ctx, id, rgba, totalBytes, cw * 4u)) {
+                d->destroy_canvas(d->ctx, id);
+                id = 0; ctx = nullptr; w = h = 0;
+                live.store(false, std::memory_order_release);
+                noteFailure(d, now, false, "update_canvas returned 0");
+                return false;
+            }
+            drawnLang = langByte;
+            drawnCursor = nav.cursor;
+            drawnFirst = nav.first;
+            drawnValues = values;
+            drawnConfirm = confirmActive;
+            drawnDetected = detected;
+            drawnMasterLevel = masterLevel;
+            std::memcpy(drawnMixState, mixState, 8);
+        }
+
+        const float dstX = std::round(panelX);
+        const float dstY = std::round(panelY);
+        const float dstW = std::max(1.f, std::round(960.f * s));
+        const float dstH = std::max(1.f, std::round(930.f * s));
+        if (!d->draw_canvas(d->ctx, id, dstX, dstY, dstW, dstH, 1.f, 1.f, 1.f, 1.f)) {
+            d->destroy_canvas(d->ctx, id);
+            id = 0; ctx = nullptr; w = h = 0;
+            live.store(false, std::memory_order_release);
+            invalidateState();
+            noteFailure(d, now, freshlyCreated, "draw_canvas returned 0");
+            return false;
+        }
+        failures = 0;
+        return true;
+    }
+};
+PanelTextCanvas textCanvas;
+
 bool sameRow(vise_handle_t h){return row.id && h.id==row.id && h.generation==row.generation;}
-void closePage(bool back){
+void closePage(bool back, const vise_draw_api_v1* d=nullptr){
+    if(d)textCanvas.destroy(d);
     if(!active.exchange(false))return;
     if(dirty)pending.store(true);
     if(!back || api->return_to_pause_entry(api->ctx,row)!=VISE_OK)
@@ -162,6 +517,7 @@ int32_t VISE_CALL selectPage(void*,vise_handle_t h){
     if(!attached || !sameRow(h) || active.load())return 0;
     if(api->set_pause_page_active(api->ctx,h,1)!=VISE_OK)return 0;
     nav={};lastTime=0;advances=0;opened=GetTickCount64();
+    textCanvas.invalidateState();
     probeSony.store(true);
     active.store(true);
     return 1;
@@ -235,71 +591,111 @@ void paint(const vise_draw_api_v1* d,uint64_t now){
     float s=h/1080.f;
     if(w<1080*s)s=w/1080.f;
     const float x=(w-960*s)*.5f,y=(h-930*s)*.5f;
-    auto rect=[&](float a,float b,float width,float height,float r,float g,float blue,float alpha=1.f){
-        d->draw_rect(d->ctx,x+a*s,y+b*s,width*s,height*s,r,g,blue,alpha,0);
+    auto rect=[&](float a,float b,float width,float height,float r,float green,float blue,float alpha=1.f){
+        d->draw_rect(d->ctx,x+a*s,y+b*s,width*s,height*s,r,green,blue,alpha,0);
     };
-    auto label=[&](float a,float b,const char* str,float px,bool dark=false,bool right=false,bool dim=false){
-        float c=dark?.12f:dim?.73f:.97f;
-        vise_str_view_t t{str,strlen(str)};
-        int align=right?VISE_TEXT_ALIGN_RIGHT:VISE_TEXT_ALIGN_LEFT;
-        if(d->size>=offsetof(vise_draw_api_v1,measure_text_px)+sizeof(void*) && d->draw_text_px)
-            d->draw_text_px(d->ctx,x+a*s,y+b*s,t,px*s,px>=30?2:1,c,c,c+(dark?.03f:.02f),1,align);
-        else d->draw_text(d->ctx,x+a*s,y+b*s,t,px*s/18.f,c,c,c,1,align);
-    };
+
     rect(0,0,960,930,.075f,.075f,.103f,.99f);
     rect(0,0,6,930,.95f,.28f,.44f);
-    label(42,32,"REDLINE SUITE",38);
-    label(915,43,"VISE PLUGINS",20,false,true,true);
+
+    const redline_i18n::Lang curLang=redline_i18n::active_lang();
+    const redline_i18n::Strings& tr=redline_i18n::strings(curLang);
+
+    TextItem items[28]{};
+    int itemCount=0;
+    auto pushText=[&](float a,float b,const char* str,float px,float maxW,
+                      bool dark=false,bool right=false,bool dim=false,float pillCenterY=-1.f){
+        if(itemCount>=28)return;
+        items[itemCount++]={a,b,px,maxW,pillCenterY,str,
+                            px>=30.f?VISE_TEXT_WEIGHT_BOLD:VISE_TEXT_WEIGHT_SEMIBOLD,
+                            dark,right,dim};
+    };
+
+    pushText(42,32,tr.panel_title,38,680.f);
+    pushText(915,43,tr.panel_subtitle,20,200.f,false,true,true);
     char pos[32];snprintf(pos,sizeof pos,"%d / %d",nav.cursor+1,count);
-    label(42,103,rows[nav.cursor].group,21,false,false,true);
-    label(915,103,pos,21,false,true,true);
-    const unsigned mode=values>>switchCount;
+    pushText(42,103,tr.group(rows[nav.cursor].group),21,680.f,false,false,true);
+    pushText(915,103,pos,21,180.f,false,true,true);
+
+    const unsigned mode=(values>>switchCount)%3u;
     const bool share=mode==1 || (!mode && detected);
+    const bool confirmActive=nav.confirm>now;
+    char percents[visible][10]{};
     for(int i=0;i<visible;i++){
         const int at=nav.first+i, bit=rows[at].bit;
         bool selected=nav.cursor==at;
         float y0=146+i*66.f;
         if(selected)rect(36,y0,888,60,.95f,.95f,.97f);
         else rect(36,y0,888,60,.16f,.16f,.2f);
-        label(54,y0+14,rows[at].label,26,selected);
+        pushText(54,y0+14,tr.row_labels[at],26,bit>=22?500.f:690.f,selected,false,false,y0+30.f);
         if(bit>=20){
-            const int i=bit-20;
-            if(i<2)label(902,y0+15,mixState[i]=='1'?((share || !(values&8u))?"HELD":"ON"):"OFF",24,selected,true);
-            else{
-                const int v=suite_volume::digit(bit==29?masterLevel:mixState[i]);
-                char percent[10];snprintf(percent,sizeof percent,"%d%%",v*10);
+            const int idx=bit-20;
+            if(idx<2){
+                const char* heatStatus=mixState[idx]=='1'?((share || !(values&8u))?tr.status_held:tr.status_on):tr.status_off;
+                pushText(902,y0+15,heatStatus,24,150.f,selected,true,false,y0+30.f);
+            }else{
+                const int v=suite_volume::digit(bit==29?masterLevel:mixState[idx]);
+                snprintf(percents[i],sizeof percents[i],"%d%%",v*10);
                 rect(570,y0+26,215,7,.4f,.4f,.43f);
                 if(v)rect(570,y0+26,21.5f*v,7,.95f,.28f,.44f);
-                label(902,y0+15,percent,24,selected,true);
+                pushText(902,y0+15,percents[i],24,110.f,selected,true,false,y0+30.f);
             }
             continue;
         }
-        const char* status=bit<0?(nav.confirm>now?"CONFIRM":"RESET"):bit==19?modes[mode]:((values>>bit)&1?(share && (sharedMask&(1u<<bit))?"HELD":"ON"):"OFF");
-        label(902,y0+15,status,24,selected,true);
+        const char* status=bit<0?(confirmActive?tr.status_confirm:tr.status_reset):bit==19?tr.modes[mode]:((values>>bit)&1?(share && (sharedMask&(1u<<bit))?tr.status_held:tr.status_on):tr.status_off);
+        pushText(902,y0+15,status,24,150.f,selected,true,false,y0+30.f);
     }
-    const char* hint=nav.confirm>now?"Select again to reset all settings.":!(values&1)?"Redline is off. Your choices are kept.":
-        rows[nav.cursor].bit==29 ? "All Redline audio. Left / right adjusts. Select restores 100%." :
-        rows[nav.cursor].bit>=22 ? "Left / right adjusts volume. Select restores 100%." :
-        rows[nav.cursor].bit>=20 ? "Requires Exhaust flames. Pops stay independent." :
-        rows[nav.cursor].bit==18 ? ((values&(1u<<9))?"Optional air sound under load. Motor tones stay independent.":"Enable Electric motors to hear the optional intake.") :
-        rows[nav.cursor].bit==19 ? (mode==1?"Share: hold Redline exhaust and turbo effects for another mod.":mode==2?"Full: use your Redline choices even if another mod is active.":"Auto: share exhaust and turbo when KZIOX is detected."):
-        share?(detected?"KZIOX detected. HELD effects stay saved.":"Sharing exhaust and turbo. HELD effects stay saved."):"Changes apply when you resume.";
-    label(42,772,hint,23);
+    const char* hint=confirmActive?tr.hint_confirm_reset:!(values&1)?tr.hint_redline_off:
+        rows[nav.cursor].bit==29 ? tr.hint_master_volume :
+        rows[nav.cursor].bit>=22 ? tr.hint_track_volume :
+        rows[nav.cursor].bit>=20 ? tr.hint_requires_flames :
+        rows[nav.cursor].bit==18 ? ((values&(1u<<9))?tr.hint_ev_intake_ready:tr.hint_ev_intake_need_motor) :
+        rows[nav.cursor].bit==19 ? (mode==1?tr.hint_mode_share:mode==2?tr.hint_mode_full:tr.hint_mode_auto):
+        share?(detected?tr.hint_sharing_detected:tr.hint_sharing_manual):tr.hint_resume_apply;
+    pushText(42,772,hint,23,876.f);
     rect(40,833,880,1,.32f,.32f,.38f);
-    label(42,862,"D-pad / stick   Move       X / A   Select       Circle / B   Back",23,false,false,true);
+    pushText(42,862,tr.footer_gamepad,23,876.f,false,false,true);
+
+    // Dynamic fast-path gate: pure-ASCII English draws directly via VISE draw_text_px
+    // with zero GDI calls and zero canvas slot usage; CJK / non-ASCII engages PanelTextCanvas.
+    if(!itemsHaveNonAscii(items,itemCount)){
+        if(textCanvas.live.load(std::memory_order_relaxed))textCanvas.destroy(d);
+    }else if(textCanvas.draw(d,now,x,y,s,confirmActive,curLang,items,itemCount)){
+        return;
+    }
+
+    for(int i=0;i<itemCount;++i){
+        const TextItem& it=items[i];
+        const float c=it.dark?.12f:it.dim?.73f:.97f;
+        const float cb=c+(it.dark?.03f:.02f);
+        vise_str_view_t t{it.str,strlen(it.str)};
+        int align=it.right?VISE_TEXT_ALIGN_RIGHT:VISE_TEXT_ALIGN_LEFT;
+        if(d->size>=offsetof(vise_draw_api_v1,measure_text_px)+sizeof(void*) && d->draw_text_px)
+            d->draw_text_px(d->ctx,x+it.a*s,y+it.b*s,t,it.px*s,it.weight,c,c,cb,1,align);
+        else d->draw_text(d->ctx,x+it.a*s,y+it.b*s,t,it.px*s/18.f,c,c,c,1,align);
+    }
 }
 void VISE_CALL render(void*,const vise_draw_api_v1* d){
-    if(!active.load())return;
+    if(!active.load()){
+        if(textCanvas.live.load(std::memory_order_acquire)){
+            Guard guard;
+            if(!active.load())textCanvas.destroy(d);
+        }
+        return;
+    }
     Guard guard;
-    if(!active.load())return;
+    if(!active.load()){
+        textCanvas.destroy(d);
+        return;
+    }
     DWORD pid=0;
     GetWindowThreadProcessId(GetForegroundWindow(),&pid);
     if(pid!=GetCurrentProcessId() || !d || d->size<offsetof(vise_draw_api_v1,measure_text_px) ||
        !d->draw_rect || !d->draw_text || d->viewport_width<1 || d->viewport_height<1){
-        closePage(true);return;
+        closePage(true,d);return;
     }
     auto now=GetTickCount64();
-    if(nav.step(readKeys(),now,values,dirty)){closePage(true);return;}
+    if(nav.step(readKeys(),now,values,dirty)){closePage(true,d);return;}
     paint(d,now);
 }
 
@@ -308,6 +704,8 @@ void unmount(){
         Guard guard;
         attached=false;
         closePage(false);
+        textCanvas.resetHandles();
+        redline_i18n::clear_panel_lang();
         dirty=0; masterLevel='A';
         pending.store(false);
     }
@@ -319,6 +717,12 @@ void VISE_CALL state(void*,vise_str_view_t,vise_str_view_t payload){
     if(!api || !payload.data)return;
     std::string_view msg(payload.data,payload.len);
     if(msg.size()>=2 && msg.front()=='"' && msg.back()=='"')msg=msg.substr(1,msg.size()-2);
+    if(msg.size()>=2 && msg[0]=='L'){
+        Guard guard;
+        redline_i18n::set_panel_lang(msg.substr(1));
+        textCanvas.invalidateState();
+        return;
+    }
     if(msg.size()==2 && msg[0]=='G' && suite_volume::digit(msg[1])>=0){
         Guard guard;
         if(!(dirty&levelMask))masterLevel=msg[1];
@@ -357,7 +761,7 @@ void VISE_CALL state(void*,vise_str_view_t,vise_str_view_t payload){
     }
     vise_pause_entry_desc_v1 entry{};
     entry.size=VISE_PAUSE_ENTRY_DESC_V15_SIZE; // zero flags: VISE's shared list
-    entry.label={"Redline Suite",13};
+    entry.label=vise::view("Redline Suite");
     entry.on_select=selectPage;
     entry.on_command=command;
     auto result=api->register_pause_entry(api->ctx,&entry,&row);
@@ -367,6 +771,7 @@ void VISE_CALL state(void*,vise_str_view_t,vise_str_view_t payload){
         return;
     }
     { Guard guard; attached=true; }
+    redline_i18n::request_host_broadcast();
     logf(VISE_LOG_INFO,"VISE Plugins > Redline Suite registered");
 }
 void init(const vise_host_api_v1* h){

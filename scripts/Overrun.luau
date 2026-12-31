@@ -1450,11 +1450,23 @@ do
             log("audience animation request failed "..job.label)
         end
     end
+    local okI18n,overrunI18n=pcall(require,"redline_i18n")
+    local overrunLangSynced=false
+    if okI18n and type(overrunI18n)=="table" and type(overrunI18n.t)=="function" then
+        overrunI18n.set_locale(overrunI18n.resolve("auto",nil,overrunI18n.detect_game_locale()))
+        if vise.events and vise.events.on then
+            vise.events.on("redline.lang",function(code) overrunLangSynced=true overrunI18n.set_locale(code) end)
+        end
+    else overrunI18n=nil end
     local function warn(h,car)
         witnessUntil=0
         officerUntil=now+45 -- Do not retry a failed notice on each loud event.
         if not vise.gameui or not vise.gameui.notice then return end
-        local ok,id=pcall(vise.gameui.notice,"tip","","Police warning: ease off the throttle and move on.",nil,4)
+        if overrunI18n and not overrunLangSynced then
+            overrunI18n.set_locale(overrunI18n.resolve("auto",nil,overrunI18n.detect_game_locale()))
+        end
+        local tipText=overrunI18n and overrunI18n.t("police_warning") or "Police warning: ease off the throttle and move on."
+        local ok,id=pcall(vise.gameui.notice,"tip","",tipText,nil,4)
         if ok and type(id)=="number" and id>0 then
             officerUntil=now+120
             if POLICE_ESCALATION and mine.map=="Show" and mine.localDriver then
