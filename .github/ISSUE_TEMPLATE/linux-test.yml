@@ -10,6 +10,7 @@ body:
     attributes:
       label: What happened?
       options:
+        - Not picked yet
         - It works and sounds right
         - It works but sounds wrong
         - No Redline sound
@@ -44,7 +45,7 @@ body:
     id: audio
     attributes:
       label: Audio system
-      options: [PipeWire, PulseAudio, Not sure]
+      options: [Not sure, PipeWire, PulseAudio]
     validations:
       required: true
   - type: textarea
