@@ -167,7 +167,7 @@ Older changes are in the [changelog](CHANGELOG.md) and on the [releases page](ht
 
 ## Compatibility and known issues
 
-- **Tested on VODKA Continued.** Other runners are untested on this version.
+- **Tested on VODKA Continued and VIctory Bogdy 3.5.0.** Other runners are untested on this version.
 - The phone app needs a VISE version with phone app support. If it does not show up, the pause menu has the same settings.
 - A big flame can still miss if the game never gives a usable exhaust tip.
 - **140 profiles is not 140 new recordings.** Some cars share recordings or use a close match.
@@ -252,7 +252,7 @@ If engine audio sounds distorted, compare the same car with **Engine running sou
 
 ### Good to know
 
-- I drove the new sounds on VODKA Continued. Other runners are untested on this version.
+- I drove the new sounds on VODKA Continued, and ran them on VIctory Bogdy 3.5.0 with VISE 1.2.5. Other runners are untested on this version.
 - **Back up first.** Keep a copy of your older Redline files so you can put them back.
 - **Known issue:** with side pipes on the Phoenix, a big flame can still come out of the rear.
 
