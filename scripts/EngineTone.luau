@@ -305,7 +305,7 @@ local models = {
         exhausts={[0x5D4A0421]="sport", [0x9353FBB8]="sport", [0x2D0DAF2D]="street"}},
     [modelKey("vitello")] = {label="Aventador SV", prefix="aventador_", pilotDefault=10, pilotTips={[0xA8E77D6B]=10,[0x18AE793F]=10}, startup=2.2, bands=bands(1000,2300,4200,6850), level=.96,
         exhausts={[0xA8E77D6B]="sport", [0xCE0547AA]="sport", [0x18AE793F]="street"}},
-    [modelKey("cypher")] = {pilotDefault=20, pilotTips={[0x8338A1AF]=20,[0xB47B81B0]=20}, label="M2", prefix="m2_", startup=2.0, bands=bands(900,2400,3900,6400), level=.96,
+    [modelKey("cypher")] = {pilotDefault=20, pilotTips={[0x8338A1AF]=20,[0xB47B81B0]=20}, label="M4 G82 ADRO", prefix="m2_", startup=2.0, bands=bands(900,2400,3900,6400), level=.96,
         exhausts={[0x8338A1AF]="sport", [0x376A0877]="sport", [0xB47B81B0]="street"}},
     [modelKey("vectre")] = {pilotDefault=55, pilotTips={}, label="RC F 5.0", prefix="rcf_", startup=1.6, bands=bands(750,2175,3975,6900), level=.96,
         exhausts={[0x20E6FB6D]="sport", [0x47C0491F]="sport", [0x6C66158A]="street"}},
@@ -313,7 +313,7 @@ local models = {
         exhausts={[0x02B4739E]="sport", [0x064D0FA3]="sport", [0x148AAC1E]="street"}},
     [modelKey("toros")] = {pilotDefault=37, pilotTips={}, label="Urus", prefix="urus_", startup=2.2, bands=bands(900,1950,3825,6000), level=.96,
         exhausts={[0x01E6A3BF]="sport", [0x347C86D6]="sport", [0x66C2EB62]="street"}},
-    [modelKey("buffalo6")] = {pilotDefault=45, pilotTips={}, label="RV Charger Hellcat", prefix="charger_", startup=1.8, bands=bands(825,1950,3900,5400), level=.96,
+    [modelKey("buffalo6")] = {pilotDefault=45, pilotTips={}, label="Charger Hellcat RST201", prefix="charger_", startup=1.8, bands=bands(825,1950,3900,5400), level=.906,
         exhausts={[0xBDBABCBD]="sport", [0xB7DCB88D]="street"}},
     [modelKey("comet7")] = {label="Carrera S", startup=1.9, prefix="carrera_", pilotDefault=12, pilotTips={[0xCD4DC89F]=12,[0x4B78B8B3]=12}, bands=bands(850,2300,4200,6600), level=.96,
         exhausts={[0xCD4DC89F]="sport", [0xF2618D5E]="sport", [0x4B78B8B3]="street"}},
@@ -371,7 +371,6 @@ local edge, edgeEnd, edgeReady, lastMS = nil,0,0,0
 local peak, peakAt, trough, loadAt, loadRPM = 0,0,0,nil,0
 local troughAt=0
 local slowUntil, strikes, worst, plays = 0,0,0,0
-local warmIndex = {["mercflat_"]=0,["deuce_"]=1,["comet6_"]=2,["windsor_"]=3,["h1diesel_"]=4,["baja_"]=5,["regal_"]=6,["estate_"]=7,["stratus_"]=8,["trades_"]=9,["maxi_"]=10,["cougar_"]=11,["medium67_"]=12,["sd67_"]=13,["crew_"]=14,["transit37_"]=15,["dune_"]=16,["baja289_"]=17,["southwind_"]=18,["sonic_"]=19,["jetta_"]=20,["caravan_"]=21,["skylark_"]=22,["imp80_"]=23,["cj8_"]=24,["cr59_"]=25,["s10_"]=26,["econoline_"]=27,["van60_"]=28,["transit_"]=29,["rnine_"]=30,["cam30_"]=31,["mk8_"]=32,["reatta_"]=33,["sts_"]=34,["ranchero_"]=35,["f250_"]=36,["ranger_"]=37,["eldo59_"]=38,["eldo77_"]=39,["ht41_"]=40,["malibu_"]=41,["express_"]=42,["crx_"]=43,["ram12_"]=44,["ta77_"]=45,["ta82_"]=46,["chevelle_"]=47,["elcam_"]=48,["cutlass_"]=49,["amc_"]=50,["riv_"]=51,["lincoln_"]=52,["k10_"]=53,["hilux_"]=54,["q45_"]=55,["e4_"]=56,["patrol_"]=57,["f100_"]=58,["pani_"]=59,["zx10_"]=60,["roadking_"]=61,["yz_"]=62,["raptor700_"]=63,["wr_"]=64,["cummins_"]=65,["powerstroke_"]=66,["exped_"]=67,["taur_"]=68,["expl_"]=69,["trac_"]=70,["cv98_"]=71,["nova_"]=72,["c10_"]=73,["ram95_"]=74,["c20_"]=75,["xlt_"]=76,["cv55_"]=77,["divo_"]=78,["dawn_"]=79,["gls_"]=80,["rrs_"]=81,["ss95_"]=82,["pony_"]=83,["c2_"]=84,["chall_"]=85,["j35_"]=86,["bronco_"]=87,["vic_"]=88,["magnum_"]=89,["rav_"]=90,["daytona_"]=91,["zero_"]=92,["p530_"]=93,["nav_"]=94,["sub_"]=95,["ltz_"]=96,["tundra_"]=97,["silver_"]=98,["ram_"]=99,["jk_"]=100,["rt_"]=101,["gst_"]=102,["aristo_"]=103,["s197_"]=104,["air911_"]=105,["cullinan_"]=106,["a7_"]=107,["m6_"]=108,["durango_"]=109,["hemi300_"]=110,["w12_"]=111,["esv_"]=112,["raptor_"]=113,["diablo_"]=114,["f512m_"]=115,["senna_"]=116,["sf90_"]=117,["c7_"]=118,["cobrar_"]=119,["w212_"]=120,["g63_"]=121,["macan_"]=122,["is300_"]=123,["e30_"]=124,["ae86_"]=125,["rs3_"]=126,["rs5_"]=127,["ctsv_"]=128,["project8_"]=129,["cayman_"]=130,["california_"]=131,["rb26_"]=132,["fk8_"]=133,["e63_"]=134,["x5m_"]=135,["viper_"]=136,["aventador_"]=137,["m2_"]=138,["rcf_"]=139,["huracan_"]=140,["urus_"]=141,["charger_"]=142,["carrera_"]=143,["gt_"]=144,["c8_"]=145,[""]=146,["demon_"]=147,["zl1_"]=148}
 -- The EV bus follows road speed even when the host reports zero engine RPM.
 local electric = {
     [modelKey("raiden")]=1,[modelKey("neon")]=2,[modelKey("vivanite")]=3,
@@ -387,7 +386,7 @@ local rst={formats={[123]="T%d %d %d %d %d 123",[124]="T%d %d %d %d %d 124",[125
     [17]="fr36 VQ35DE active, 15 pull / 10 coast",
     [18]="italirsx F154F active, 13 pull / 14 coast",
     [19]="tailgater2 EA855 active, 14 pull / 17 coast",
-    [20]="cypher S55 active, 14 pull / 17 coast",
+    [20]="cypher M4 G82 ADRO active, 12 pull / 12 coast per view",
     [21]="reblagts S63 active, 14 pull / 15 coast",
     [22]="Schafter S temporary RV C63 active, 12 pull / 16 coast",
     [23]="zion2 NH S85 active, 13 pull / 6 coast",
@@ -400,7 +399,7 @@ local rst={formats={[123]="T%d %d %d %d %d 123",[124]="T%d %d %d %d %d 124",[125
     [31]="penumbraff gst active, 13 pull / 13 coast",
     [32]="sentinelclassic2 e30 active, 9 pull / 7 coast",
     [33]="cheetah2 f512m active, 12 pull / 11 coast",
-    [35]="coquette4 c8 active, 14 pull / 13 coast",
+    [35]="coquette4 c8 active, 11 pull / 13 coast, C7R depth",
     [36]="coquette c7 active, 12 pull / 14 coast",
     [37]="toros urus active, 9 pull / 9 coast",
     [38]="emerus senna active, 17 pull / 17 coast",
@@ -501,8 +500,8 @@ local rst={formats={[123]="T%d %d %d %d %d 123",[124]="T%d %d %d %d %d 124",[125
     [127]="bfinjection4 baja active, 5 pull / 6 coast",
     [128]="willard regal active, 13 pull / 13 coast",
     [129]="bogan stratus active, 12 pull / 12 coast",
-    [130]="guardiantx2 medium67 active, 4 pull / 4 coast",
-    [131]="sandking_4dr sd67 active, 4 pull / 4 coast",
+    [130]="guardiantx2 ps67_f450.bin active, 8 pull / 8 coast",
+    [131]="sandking_4dr ps67_f450.bin active, 8 pull / 8 coast",
     [132]="kamacho crew active, 14 pull / 15 coast",
     [133]="shuttle transit37 active, 11 pull / 12 coast",
     [134]="bandito dune active, 5 pull / 6 coast",
@@ -514,25 +513,20 @@ local rst={formats={[123]="T%d %d %d %d %d 123",[124]="T%d %d %d %d %d 124",[125
     [140]="bison cr59 active, 4 pull / 4 coast",
     [141]="walton s10 active, 10 pull / 11 coast",
     [142]="shifter transit active, 13 pull / 14 coast",
-    [143]="fcr rnine active, 4 pull / 4 coast",
     [144]="bison4 ram12 active, 4 pull / 4 coast",
     [145]="rebel hilux active, 7 pull / 4 coast",
     [146]="intruder q45 active, 11 pull / 10 coast",
     [147]="penumbra e4 active, 13 pull / 13 coast",
     [148]="hellion patrol active, 6 pull / 8 coast",
-    [149]="alvinov1 pani active, 4 pull / 4 coast",
-    [150]="carbonrs zx10 active, 4 pull / 4 coast",
-    [151]="sovereign107 roadking active, 4 pull / 4 coast",
-    [152]="sanchez yz active, 4 pull / 4 coast",
-    [153]="blazer4 raptor700 active, 4 pull / 4 coast",
-    [154]="manchez wr active, 4 pull / 4 coast",
+    [150]="carbonrs zx10_sc.bin active, 12 pull / 11 coast",
+    [153]="blazer4 raptor_dmc.bin active, 10 pull / 10 coast",
     [155]="bison3800 cummins active, 4 pull / 4 coast",
-    [156]="sandkingxt powerstroke active, 4 pull / 4 coast",
+    [156]="sandkingxt ps67_f450.bin active, 8 pull / 8 coast",
     [157]="aleutian exped active, 12 pull / 13 coast",
     [158]="windsor2 dawn active, 11 pull / 12 coast",
     [159]="jubilee cullinan active, 9 pull / 10 coast",
     [160]="paragon w12 active, 12 pull / 13 coast",
-    [45]="Charger RV SOUND active, 11 pull / 12 coast",
+    [45]="Charger RST201 active, 14 pull / 13 coast",
     [14]="Gauntlet Hellfire Demon Sash FH6 active, 8 pull / 7 coast",
     [13]="Gauntlet Hellfire Demon RST active, 11 pull / 14 coast"}
 local raceLive,raceUntil,raceProbe,raceNext = false,-1,0,0
@@ -557,6 +551,7 @@ function room.reset(car,route)
     room.pending,room.phase,room.candidate,room.unknown=nil,0,nil,nil
     room.retry,room.axis,room.first,room.method,room.failures=0,0,true,"sweep",0
     motion("Q0")
+    if vise.events and vise.events.emit then pcall(vise.events.emit,"redline.enclosure","0") end
 end
 function room.sample(tier,why)
     -- Confirm both entry and exit, including a genuinely clear roof after a tunnel.
@@ -576,6 +571,10 @@ function room.sample(tier,why)
     local changed=room.last~=tier
     if changed then
         room.last=tier
+        -- Relay only confirmed changes, without another raycast or frame callback.
+        if vise.events and vise.events.emit and type(room.car)=="string" and #room.car==16 then
+            pcall(vise.events.emit,"redline.enclosure",tostring(tier)..room.car:gsub(".",function(c)return string.format("%02X",string.byte(c))end))
+        end
         motion(tier==0 and "Q0" or "Q"..room.route..":"..tier)
     end
     if changed or room.first or (why=="unavailable" and now>=(room.diag or 0)) then
@@ -714,650 +713,25 @@ function drive.sample(s,car,rpm,speed,empty)
     return s.load
 end
 
-local waves={
-["a7_sport_in"]=100,
-["a7_sport_out"]=101,
-["a7_stock_in"]=102,
-["a7_stock_out"]=103,
-["a7_street_in"]=104,
-["a7_street_out"]=105,
-["ae86_sport_in"]=106,
-["ae86_sport_out"]=107,
-["ae86_stock_in"]=108,
-["ae86_stock_out"]=109,
-["ae86_street_in"]=110,
-["ae86_street_out"]=111,
-["air911_sport_in"]=112,
-["air911_sport_out"]=113,
-["air911_stock_in"]=114,
-["air911_stock_out"]=115,
-["air911_street_in"]=116,
-["air911_street_out"]=117,
-["amc_sport_in"]=118,
-["amc_sport_out"]=119,
-["amc_stock_in"]=120,
-["amc_stock_out"]=121,
-["amc_street_in"]=122,
-["amc_street_out"]=123,
-["aristo_sport_in"]=124,
-["aristo_sport_out"]=125,
-["aristo_stock_in"]=126,
-["aristo_stock_out"]=127,
-["aristo_street_in"]=128,
-["aristo_street_out"]=129,
-["baja289_sport_in"]=130,
-["baja289_sport_out"]=131,
-["baja289_stock_in"]=132,
-["baja289_stock_out"]=133,
-["baja289_street_in"]=134,
-["baja289_street_out"]=135,
-["baja_stock_in"]=136,
-["baja_stock_out"]=137,
-["bronco_sport_in"]=138,
-["bronco_sport_out"]=139,
-["bronco_stock_in"]=140,
-["bronco_stock_out"]=141,
-["bronco_street_in"]=142,
-["bronco_street_out"]=143,
-["c10_sport_in"]=144,
-["c10_sport_out"]=145,
-["c10_stock_in"]=146,
-["c10_stock_out"]=147,
-["c10_street_in"]=148,
-["c10_street_out"]=149,
-["c20_sport_in"]=150,
-["c20_sport_out"]=151,
-["c20_stock_in"]=152,
-["c20_stock_out"]=153,
-["c20_street_in"]=154,
-["c20_street_out"]=155,
-["c2_sport_in"]=156,
-["c2_sport_out"]=157,
-["c2_stock_in"]=158,
-["c2_stock_out"]=159,
-["c2_street_in"]=160,
-["c2_street_out"]=161,
-["cam30_sport_in"]=162,
-["cam30_sport_out"]=163,
-["cam30_stock_in"]=164,
-["cam30_stock_out"]=165,
-["cam30_street_in"]=166,
-["cam30_street_out"]=167,
-["caravan_stock_in"]=168,
-["caravan_stock_out"]=169,
-["cayman_sport_in"]=170,
-["cayman_sport_out"]=171,
-["cayman_stock_in"]=172,
-["cayman_stock_out"]=173,
-["cayman_street_in"]=174,
-["cayman_street_out"]=175,
-["chall_sport_in"]=176,
-["chall_sport_out"]=177,
-["chall_stock_in"]=178,
-["chall_stock_out"]=179,
-["chall_street_in"]=180,
-["chall_street_out"]=181,
-["chevelle_sport_in"]=182,
-["chevelle_sport_out"]=183,
-["chevelle_stock_in"]=184,
-["chevelle_stock_out"]=185,
-["chevelle_street_in"]=186,
-["chevelle_street_out"]=187,
-["cj8_sport_in"]=188,
-["cj8_sport_out"]=189,
-["cj8_stock_in"]=190,
-["cj8_stock_out"]=191,
-["cj8_street_in"]=192,
-["cj8_street_out"]=193,
-["cobrar_sport_in"]=194,
-["cobrar_sport_out"]=195,
-["cobrar_stock_in"]=196,
-["cobrar_stock_out"]=197,
-["cobrar_street_in"]=198,
-["cobrar_street_out"]=199,
-["comet6_sport_in"]=200,
-["comet6_sport_out"]=201,
-["comet6_stock_in"]=202,
-["comet6_stock_out"]=203,
-["comet6_street_in"]=204,
-["comet6_street_out"]=205,
-["cougar_sport_in"]=206,
-["cougar_sport_out"]=207,
-["cougar_stock_in"]=208,
-["cougar_stock_out"]=209,
-["cougar_street_in"]=210,
-["cougar_street_out"]=211,
-["cr59_sport_in"]=212,
-["cr59_sport_out"]=213,
-["cr59_stock_in"]=214,
-["cr59_stock_out"]=215,
-["cr59_street_in"]=216,
-["cr59_street_out"]=217,
-["crew_sport_in"]=218,
-["crew_sport_out"]=219,
-["crew_stock_in"]=220,
-["crew_stock_out"]=221,
-["crew_street_in"]=222,
-["crew_street_out"]=223,
-["cullinan_sport_in"]=224,
-["cullinan_sport_out"]=225,
-["cullinan_stock_in"]=226,
-["cullinan_stock_out"]=227,
-["cullinan_street_in"]=228,
-["cullinan_street_out"]=229,
-["cummins_sport_in"]=230,
-["cummins_sport_out"]=231,
-["cummins_stock_in"]=232,
-["cummins_stock_out"]=233,
-["cummins_street_in"]=234,
-["cummins_street_out"]=235,
-["cutlass_sport_in"]=236,
-["cutlass_sport_out"]=237,
-["cutlass_stock_in"]=238,
-["cutlass_stock_out"]=239,
-["cutlass_street_in"]=240,
-["cutlass_street_out"]=241,
-["cv55_sport_in"]=242,
-["cv55_sport_out"]=243,
-["cv55_stock_in"]=244,
-["cv55_stock_out"]=245,
-["cv55_street_in"]=246,
-["cv55_street_out"]=247,
-["cv98_sport_in"]=248,
-["cv98_sport_out"]=249,
-["cv98_stock_in"]=250,
-["cv98_stock_out"]=251,
-["dawn_sport_in"]=252,
-["dawn_sport_out"]=253,
-["dawn_stock_in"]=254,
-["dawn_stock_out"]=255,
-["dawn_street_in"]=256,
-["dawn_street_out"]=257,
-["daytona_sport_in"]=258,
-["daytona_sport_out"]=259,
-["daytona_stock_in"]=260,
-["daytona_stock_out"]=261,
-["daytona_street_in"]=262,
-["daytona_street_out"]=263,
-["deuce_sport_in"]=264,
-["deuce_sport_out"]=265,
-["deuce_stock_in"]=266,
-["deuce_stock_out"]=267,
-["deuce_street_in"]=268,
-["deuce_street_out"]=269,
-["diablo_sport_in"]=270,
-["diablo_sport_out"]=271,
-["diablo_stock_in"]=272,
-["diablo_stock_out"]=273,
-["diablo_street_in"]=274,
-["diablo_street_out"]=275,
-["divo_sport_in"]=276,
-["divo_sport_out"]=277,
-["divo_stock_in"]=278,
-["divo_stock_out"]=279,
-["dune_stock_in"]=280,
-["dune_stock_out"]=281,
-["durango_sport_in"]=282,
-["durango_sport_out"]=283,
-["durango_stock_in"]=284,
-["durango_stock_out"]=285,
-["e4_sport_in"]=286,
-["e4_sport_out"]=287,
-["e4_stock_in"]=288,
-["e4_stock_out"]=289,
-["e4_street_in"]=290,
-["e4_street_out"]=291,
-["econoline_stock_in"]=292,
-["econoline_stock_out"]=293,
-["elcam_sport_in"]=294,
-["elcam_sport_out"]=295,
-["elcam_stock_in"]=296,
-["elcam_stock_out"]=297,
-["elcam_street_in"]=298,
-["elcam_street_out"]=299,
-["eldo59_sport_in"]=300,
-["eldo59_sport_out"]=301,
-["eldo59_stock_in"]=302,
-["eldo59_stock_out"]=303,
-["eldo59_street_in"]=304,
-["eldo59_street_out"]=305,
-["eldo77_sport_in"]=306,
-["eldo77_sport_out"]=307,
-["eldo77_stock_in"]=308,
-["eldo77_stock_out"]=309,
-["eldo77_street_in"]=310,
-["eldo77_street_out"]=311,
-["estate_sport_in"]=312,
-["estate_sport_out"]=313,
-["estate_stock_in"]=314,
-["estate_stock_out"]=315,
-["estate_street_in"]=316,
-["estate_street_out"]=317,
-["esv_sport_in"]=318,
-["esv_sport_out"]=319,
-["esv_stock_in"]=320,
-["esv_stock_out"]=321,
-["esv_street_in"]=322,
-["esv_street_out"]=323,
-["exped_sport_in"]=324,
-["exped_sport_out"]=325,
-["exped_stock_in"]=326,
-["exped_stock_out"]=327,
-["expl_sport_in"]=328,
-["expl_sport_out"]=329,
-["expl_stock_in"]=330,
-["expl_stock_out"]=331,
-["expl_street_in"]=332,
-["expl_street_out"]=333,
-["express_stock_in"]=334,
-["express_stock_out"]=335,
-["f100_sport_in"]=336,
-["f100_sport_out"]=337,
-["f100_stock_in"]=338,
-["f100_stock_out"]=339,
-["f100_street_in"]=340,
-["f100_street_out"]=341,
-["f250_sport_in"]=342,
-["f250_sport_out"]=343,
-["f250_stock_in"]=344,
-["f250_stock_out"]=345,
-["f250_street_in"]=346,
-["f250_street_out"]=347,
-["gls_sport_in"]=348,
-["gls_sport_out"]=349,
-["gls_stock_in"]=350,
-["gls_stock_out"]=351,
-["gls_street_in"]=352,
-["gls_street_out"]=353,
-["h1diesel_stock_in"]=354,
-["h1diesel_stock_out"]=355,
-["hemi300_sport_in"]=356,
-["hemi300_sport_out"]=357,
-["hemi300_stock_in"]=358,
-["hemi300_stock_out"]=359,
-["hilux_sport_in"]=360,
-["hilux_sport_out"]=361,
-["hilux_stock_in"]=362,
-["hilux_stock_out"]=363,
-["hilux_street_in"]=364,
-["hilux_street_out"]=365,
-["ht41_sport_in"]=366,
-["ht41_sport_out"]=367,
-["ht41_stock_in"]=368,
-["ht41_stock_out"]=369,
-["ht41_street_in"]=370,
-["ht41_street_out"]=371,
-["imp80_sport_in"]=372,
-["imp80_sport_out"]=373,
-["imp80_stock_in"]=374,
-["imp80_stock_out"]=375,
-["imp80_street_in"]=376,
-["imp80_street_out"]=377,
-["is300_sport_in"]=378,
-["is300_sport_out"]=379,
-["is300_stock_in"]=380,
-["is300_stock_out"]=381,
-["is300_street_in"]=382,
-["is300_street_out"]=383,
-["j35_sport_in"]=384,
-["j35_sport_out"]=385,
-["j35_stock_in"]=386,
-["j35_stock_out"]=387,
-["j35_street_in"]=388,
-["j35_street_out"]=389,
-["jetta_sport_in"]=390,
-["jetta_sport_out"]=391,
-["jetta_stock_in"]=392,
-["jetta_stock_out"]=393,
-["jetta_street_in"]=394,
-["jetta_street_out"]=395,
-["jk_sport_in"]=396,
-["jk_sport_out"]=397,
-["jk_stock_in"]=398,
-["jk_stock_out"]=399,
-["jk_street_in"]=400,
-["jk_street_out"]=401,
-["k10_sport_in"]=402,
-["k10_sport_out"]=403,
-["k10_stock_in"]=404,
-["k10_stock_out"]=405,
-["k10_street_in"]=406,
-["k10_street_out"]=407,
-["lincoln_sport_in"]=408,
-["lincoln_sport_out"]=409,
-["lincoln_stock_in"]=410,
-["lincoln_stock_out"]=411,
-["lincoln_street_in"]=412,
-["lincoln_street_out"]=413,
-["macan_sport_in"]=414,
-["macan_sport_out"]=415,
-["macan_stock_in"]=416,
-["macan_stock_out"]=417,
-["macan_street_in"]=418,
-["macan_street_out"]=419,
-["magnum_sport_in"]=420,
-["magnum_sport_out"]=421,
-["magnum_stock_in"]=422,
-["magnum_stock_out"]=423,
-["magnum_street_in"]=424,
-["magnum_street_out"]=425,
-["malibu_sport_in"]=426,
-["malibu_sport_out"]=427,
-["malibu_stock_in"]=428,
-["malibu_stock_out"]=429,
-["malibu_street_in"]=430,
-["malibu_street_out"]=431,
-["maxi_stock_in"]=432,
-["maxi_stock_out"]=433,
-["medium67_stock_in"]=434,
-["medium67_stock_out"]=435,
-["mercflat_sport_in"]=436,
-["mercflat_sport_out"]=437,
-["mercflat_stock_in"]=438,
-["mercflat_stock_out"]=439,
-["mercflat_street_in"]=440,
-["mercflat_street_out"]=441,
-["mk8_sport_in"]=442,
-["mk8_sport_out"]=443,
-["mk8_stock_in"]=444,
-["mk8_stock_out"]=445,
-["mk8_street_in"]=446,
-["mk8_street_out"]=447,
-["nav_sport_in"]=448,
-["nav_sport_out"]=449,
-["nav_stock_in"]=450,
-["nav_stock_out"]=451,
-["nav_street_in"]=452,
-["nav_street_out"]=453,
-["nova_sport_in"]=454,
-["nova_sport_out"]=455,
-["nova_stock_in"]=456,
-["nova_stock_out"]=457,
-["nova_street_in"]=458,
-["nova_street_out"]=459,
-["p530_sport_in"]=460,
-["p530_sport_out"]=461,
-["p530_stock_in"]=462,
-["p530_stock_out"]=463,
-["p530_street_in"]=464,
-["p530_street_out"]=465,
-["pani_sport_in"]=466,
-["pani_sport_out"]=467,
-["pani_stock_in"]=468,
-["pani_stock_out"]=469,
-["pani_street_in"]=470,
-["pani_street_out"]=471,
-["patrol_sport_in"]=472,
-["patrol_sport_out"]=473,
-["patrol_stock_in"]=474,
-["patrol_stock_out"]=475,
-["patrol_street_in"]=476,
-["patrol_street_out"]=477,
-["pony_sport_in"]=478,
-["pony_sport_out"]=479,
-["pony_stock_in"]=480,
-["pony_stock_out"]=481,
-["pony_street_in"]=482,
-["pony_street_out"]=483,
-["powerstroke_sport_in"]=484,
-["powerstroke_sport_out"]=485,
-["powerstroke_stock_in"]=486,
-["powerstroke_stock_out"]=487,
-["powerstroke_street_in"]=488,
-["powerstroke_street_out"]=489,
-["q45_sport_in"]=490,
-["q45_sport_out"]=491,
-["q45_stock_in"]=492,
-["q45_stock_out"]=493,
-["q45_street_in"]=494,
-["q45_street_out"]=495,
-["ram12_stock_in"]=496,
-["ram12_stock_out"]=497,
-["ram95_sport_in"]=498,
-["ram95_sport_out"]=499,
-["ram95_stock_in"]=500,
-["ram95_stock_out"]=501,
-["ram95_street_in"]=502,
-["ram95_street_out"]=503,
-["ranchero_sport_in"]=504,
-["ranchero_sport_out"]=505,
-["ranchero_stock_in"]=506,
-["ranchero_stock_out"]=507,
-["ranchero_street_in"]=508,
-["ranchero_street_out"]=509,
-["ranger_sport_in"]=510,
-["ranger_sport_out"]=511,
-["ranger_stock_in"]=512,
-["ranger_stock_out"]=513,
-["ranger_street_in"]=514,
-["ranger_street_out"]=515,
-["raptor700_sport_in"]=516,
-["raptor700_sport_out"]=517,
-["raptor700_stock_in"]=518,
-["raptor700_stock_out"]=519,
-["raptor700_street_in"]=520,
-["raptor700_street_out"]=521,
-["raptor_sport_in"]=522,
-["raptor_sport_out"]=523,
-["raptor_stock_in"]=524,
-["raptor_stock_out"]=525,
-["raptor_street_in"]=526,
-["raptor_street_out"]=527,
-["rav_sport_in"]=528,
-["rav_sport_out"]=529,
-["rav_stock_in"]=530,
-["rav_stock_out"]=531,
-["rav_street_in"]=532,
-["rav_street_out"]=533,
-["rcf_sport_in"]=534,
-["rcf_sport_out"]=535,
-["rcf_stock_in"]=536,
-["rcf_stock_out"]=537,
-["rcf_street_in"]=538,
-["rcf_street_out"]=539,
-["reatta_sport_in"]=540,
-["reatta_sport_out"]=541,
-["reatta_stock_in"]=542,
-["reatta_stock_out"]=543,
-["reatta_street_in"]=544,
-["reatta_street_out"]=545,
-["regal_sport_in"]=546,
-["regal_sport_out"]=547,
-["regal_stock_in"]=548,
-["regal_stock_out"]=549,
-["regal_street_in"]=550,
-["regal_street_out"]=551,
-["riv_sport_in"]=552,
-["riv_sport_out"]=553,
-["riv_stock_in"]=554,
-["riv_stock_out"]=555,
-["riv_street_in"]=556,
-["riv_street_out"]=557,
-["rnine_sport_in"]=558,
-["rnine_sport_out"]=559,
-["rnine_stock_in"]=560,
-["rnine_stock_out"]=561,
-["rnine_street_in"]=562,
-["rnine_street_out"]=563,
-["roadking_sport_in"]=564,
-["roadking_sport_out"]=565,
-["roadking_stock_in"]=566,
-["roadking_stock_out"]=567,
-["roadking_street_in"]=568,
-["roadking_street_out"]=569,
-["rrs_sport_in"]=570,
-["rrs_sport_out"]=571,
-["rrs_stock_in"]=572,
-["rrs_stock_out"]=573,
-["rrs_street_in"]=574,
-["rrs_street_out"]=575,
-["rs5_sport_in"]=576,
-["rs5_sport_out"]=577,
-["rs5_stock_in"]=578,
-["rs5_stock_out"]=579,
-["rs5_street_in"]=580,
-["rs5_street_out"]=581,
-["rt_sport_in"]=582,
-["rt_sport_out"]=583,
-["rt_stock_in"]=584,
-["rt_stock_out"]=585,
-["rt_street_in"]=586,
-["rt_street_out"]=587,
-["s10_sport_in"]=588,
-["s10_sport_out"]=589,
-["s10_stock_in"]=590,
-["s10_stock_out"]=591,
-["s10_street_in"]=592,
-["s10_street_out"]=593,
-["s197_sport_in"]=594,
-["s197_sport_out"]=595,
-["s197_stock_in"]=596,
-["s197_stock_out"]=597,
-["s197_street_in"]=598,
-["s197_street_out"]=599,
-["sd67_sport_in"]=600,
-["sd67_sport_out"]=601,
-["sd67_stock_in"]=602,
-["sd67_stock_out"]=603,
-["sd67_street_in"]=604,
-["sd67_street_out"]=605,
-["silver_sport_in"]=606,
-["silver_sport_out"]=607,
-["silver_stock_in"]=608,
-["silver_stock_out"]=609,
-["silver_street_in"]=610,
-["silver_street_out"]=611,
-["skylark_sport_in"]=612,
-["skylark_sport_out"]=613,
-["skylark_stock_in"]=614,
-["skylark_stock_out"]=615,
-["skylark_street_in"]=616,
-["skylark_street_out"]=617,
-["sonic_sport_in"]=618,
-["sonic_sport_out"]=619,
-["sonic_stock_in"]=620,
-["sonic_stock_out"]=621,
-["sonic_street_in"]=622,
-["sonic_street_out"]=623,
-["southwind_stock_in"]=624,
-["southwind_stock_out"]=625,
-["ss95_sport_in"]=626,
-["ss95_sport_out"]=627,
-["ss95_stock_in"]=628,
-["ss95_stock_out"]=629,
-["ss95_street_in"]=630,
-["ss95_street_out"]=631,
-["stratus_sport_in"]=632,
-["stratus_sport_out"]=633,
-["stratus_stock_in"]=634,
-["stratus_stock_out"]=635,
-["stratus_street_in"]=636,
-["stratus_street_out"]=637,
-["sts_sport_in"]=638,
-["sts_sport_out"]=639,
-["sts_stock_in"]=640,
-["sts_stock_out"]=641,
-["sts_street_in"]=642,
-["sts_street_out"]=643,
-["sub_sport_in"]=644,
-["sub_sport_out"]=645,
-["sub_stock_in"]=646,
-["sub_stock_out"]=647,
-["sub_street_in"]=648,
-["sub_street_out"]=649,
-["ta77_sport_in"]=650,
-["ta77_sport_out"]=651,
-["ta77_stock_in"]=652,
-["ta77_stock_out"]=653,
-["ta77_street_in"]=654,
-["ta77_street_out"]=655,
-["ta82_sport_in"]=656,
-["ta82_sport_out"]=657,
-["ta82_stock_in"]=658,
-["ta82_stock_out"]=659,
-["ta82_street_in"]=660,
-["ta82_street_out"]=661,
-["taur_sport_in"]=662,
-["taur_sport_out"]=663,
-["taur_stock_in"]=664,
-["taur_stock_out"]=665,
-["taur_street_in"]=666,
-["taur_street_out"]=667,
-["trac_sport_in"]=668,
-["trac_sport_out"]=669,
-["trac_stock_in"]=670,
-["trac_stock_out"]=671,
-["trac_street_in"]=672,
-["trac_street_out"]=673,
-["trades_stock_in"]=674,
-["trades_stock_out"]=675,
-["transit37_stock_in"]=676,
-["transit37_stock_out"]=677,
-["transit_stock_in"]=678,
-["transit_stock_out"]=679,
-["tundra_sport_in"]=680,
-["tundra_sport_out"]=681,
-["tundra_stock_in"]=682,
-["tundra_stock_out"]=683,
-["tundra_street_in"]=684,
-["tundra_street_out"]=685,
-["van60_stock_in"]=686,
-["van60_stock_out"]=687,
-["w12_sport_in"]=688,
-["w12_sport_out"]=689,
-["w12_stock_in"]=690,
-["w12_stock_out"]=691,
-["w12_street_in"]=692,
-["w12_street_out"]=693,
-["w212_sport_in"]=694,
-["w212_sport_out"]=695,
-["w212_stock_in"]=696,
-["w212_stock_out"]=697,
-["w212_street_in"]=698,
-["w212_street_out"]=699,
-["windsor_sport_in"]=700,
-["windsor_sport_out"]=701,
-["windsor_stock_in"]=702,
-["windsor_stock_out"]=703,
-["windsor_street_in"]=704,
-["windsor_street_out"]=705,
-["wr_sport_in"]=706,
-["wr_sport_out"]=707,
-["wr_stock_in"]=708,
-["wr_stock_out"]=709,
-["wr_street_in"]=710,
-["wr_street_out"]=711,
-["xlt_sport_in"]=712,
-["xlt_sport_out"]=713,
-["xlt_stock_in"]=714,
-["xlt_stock_out"]=715,
-["xlt_street_in"]=716,
-["xlt_street_out"]=717,
-["yz_sport_in"]=718,
-["yz_sport_out"]=719,
-["yz_stock_in"]=720,
-["yz_stock_out"]=721,
-["yz_street_in"]=722,
-["yz_street_out"]=723,
-["zx10_sport_in"]=724,
-["zx10_sport_out"]=725,
-["zx10_stock_in"]=726,
-["zx10_stock_out"]=727,
-["zx10_street_in"]=728,
-["zx10_street_out"]=729,
-}
-function drive.wave(v,p,cabin)
-    local cam=v.camStage and p.stage>=v.camStage
-    return waves[v.prefix..p.exhaust..(cabin and "_in" or "_out")..(cam and "_cam" or "")]
-end
 -- Restrain the middle of the pull on ordinary trims. Preserve the recorded
 -- idle, coast and full-pedal timbre. Never change measured RPM or event input.
 function drive.roadMix(gas,level,soft)
     local strength=soft*gas
     return gas-strength*(1-gas), level*(1-strength*.60)
 end
+-- Correct only the measured tails, retaining the original stage, window and distance mix.
+function drive.bankTrim(route,rpm)
+    if route==59 or route==60 then
+        local v=math.clamp((1650-rpm)/650,0,1)
+        return 1+.066*v*v*(3-2*v)
+    elseif route==75 then
+        local v=math.clamp((rpm-4650)/1350,0,1)
+        return 1-.052*v*v*(3-2*v)
+    end
+    return 1
+end
 local function raceUpdate(rpm)
-    if type(rpm)~="number" or rpm~=rpm or rpm<150 or rpm>12000 then
+    if type(rpm)~="number" or rpm~=rpm or rpm<150 or rpm>(raceLive==150 and 15000 or 12000) then
         motion("S")
         raceUntil=-1
         return
@@ -1422,19 +796,54 @@ local function acousticPoint(car,info,motor)
     end
     return atBones(car,info[key],x,y,z)
 end
+-- Private G82. The existing Spool worker owns the four WAVs and two dedicated voices.
+-- Overrun uses IDs 1..100000000. Only an immediate acknowledgement can start ours.
+local g82={seq=100000000,detail={[153]="raptor700_",[143]="crx_",[148]="patrol_",[70]="sub_",[160]="w12_",[52]="diablo_",[60]="cobrar_",[50]="ae86_",[51]="rs5_",[12]="cayman_",[55]="rcf_",[39]="zero_",[48]="rt_",[59]="s197_",[53]="air911_",[47]="a7_",[75]="durango_",[38]="senna_",[36]="c7_",[41]="project8_",[43]="california_",[123]="mercflat_",[124]="deuce_",[125]="comet6_",[109]="windsor_",[127]="baja_",[128]="regal_",[110]="estate_",[129]="stratus_",[111]="trades_",[112]="maxi_",[113]="cougar_",[130]="medium67_",[131]="sd67_",[132]="crew_",[133]="transit37_",[134]="dune_",[114]="baja289_",[115]="southwind_",[135]="sonic_",[136]="jetta_",[137]="caravan_",[138]="skylark_",[116]="imp80_",[139]="cj8_",[141]="s10_",[117]="econoline_",[118]="van60_",[142]="transit_",[82]="cam30_",[84]="mk8_",[49]="reatta_",[83]="sts_",[95]="ranchero_",[96]="f250_",[66]="ranger_",[97]="eldo59_",[98]="eldo77_",[99]="ht41_",[85]="malibu_",[119]="express_",[86]="ta77_",[87]="ta82_",[88]="chevelle_",[89]="elcam_",[90]="cutlass_",[91]="amc_",[100]="riv_",[101]="lincoln_",[102]="k10_",[145]="hilux_",[146]="q45_",[147]="e4_",[103]="f100_",[150]="zx10_",[156]="powerstroke_",[157]="exped_",[65]="taur_",[68]="expl_",[80]="trac_",[120]="cv98_",[92]="nova_",[94]="c10_",[104]="ram95_",[105]="c20_",[81]="xlt_",[106]="cv55_",[54]="divo_",[158]="dawn_",[67]="gls_",[69]="rrs_",[63]="ss95_",[121]="pony_",[93]="c2_",[122]="chall_",[61]="j35_",[78]="bronco_",[107]="magnum_",[77]="rav_",[108]="daytona_",[64]="p530_",[73]="nav_",[42]="ltz_",[72]="tundra_",[71]="silver_",[44]="ram_",[79]="jk_",[57]="aristo_",[159]="cullinan_",[58]="hemi300_",[76]="esv_",[74]="raptor_",[46]="w212_",[62]="macan_",[56]="is300_",[11]="rb26_",[22]="e63_",[37]="urus_",[45]="charger_",[35]="c8_"},compact={[153]=true,[39]=true,[48]=true,[59]=true,[53]=true,[47]=true,[75]=true,[38]=true,[36]=true,[41]=true,[43]=true,[123]=true,[124]=true,[125]=true,[109]=true,[127]=true,[128]=true,[110]=true,[129]=true,[111]=true,[112]=true,[113]=true,[130]=true,[131]=true,[132]=true,[133]=true,[134]=true,[114]=true,[115]=true,[135]=true,[136]=true,[137]=true,[138]=true,[116]=true,[139]=true,[141]=true,[117]=true,[118]=true,[142]=true,[82]=true,[84]=true,[49]=true,[83]=true,[95]=true,[96]=true,[66]=true,[97]=true,[98]=true,[99]=true,[85]=true,[119]=true,[86]=true,[87]=true,[88]=true,[89]=true,[90]=true,[91]=true,[100]=true,[101]=true,[102]=true,[145]=true,[146]=true,[147]=true,[103]=true,[150]=true,[156]=true,[157]=true,[65]=true,[68]=true,[80]=true,[120]=true,[92]=true,[94]=true,[104]=true,[105]=true,[81]=true,[106]=true,[54]=true,[158]=true,[67]=true,[69]=true,[63]=true,[121]=true,[93]=true,[122]=true,[61]=true,[78]=true,[107]=true,[77]=true,[108]=true,[64]=true,[73]=true,[42]=true,[72]=true,[71]=true,[44]=true,[79]=true,[57]=true,[159]=true,[58]=true,[76]=true,[74]=true,[46]=true,[62]=true,[56]=true,[11]=true,[22]=true,[37]=true,[45]=true,[35]=true}}
+function g82.send(s)
+    return pcall(vise.events.emit,"overrun.prepare",s)
+end
+if vise.events and vise.events.on and vise.events.emit then
+    g82.ready=pcall(vise.events.on,"overrun.prepared",function(id)
+        if id==g82.wait then g82.ack=id end
+    end)
+end
+function g82.listen()
+    if g82.at~=now then return false end
+    return g82.send(string.format("L%.12g %.12g %.12g %.12g",g82.x,g82.y,g82.z,g82.yaw))
+end
+function g82.prepare(stem,x,y,z,gain)
+    if not g82.ready or not g82.listen() then return nil end
+    g82.seq=g82.seq%100000000+100000001
+    local id=g82.seq
+    g82.wait,g82.ack=id,nil
+    g82.send(string.format("P%d %s %.12g %.12g %.12g %.12g %.12g %.12g",id,stem,x,y,z,CONFIG.near,CONFIG.far,gain))
+    g82.wait=nil
+    if g82.ack==id and g82.send("C"..id) then return -id end
+    return nil
+end
+function g82.stop(id)
+    if id<0 then return g82.send("S"..(-id)) end
+    return audio.stop(id)
+end
 local function resetDelivery()
-    if edge then pcall(audio.stop,edge) end
+    if edge then pcall(g82.stop,edge) end
     edge, loadAt, peak, lastMS = nil,nil,0,0
 end
 local function delivery(car, rpm, ms, info, sig)
-    if (info.pilot and info.pilot>=35) or (info.pilot==12 and vehicle and vehicle.prefix=="cayman_") or info.pilot==11 or info.pilot==22 then return end -- Keep donor-only running routes free of earlier synthetic accents.
+    local detail=g82.detail[info.pilot]
+    if detail~=vehicle.prefix then detail=nil end
+    if not detail and ((info.pilot and info.pilot>=35) or (info.pilot==12 and vehicle and vehicle.prefix=="cayman_") or info.pilot==11 or info.pilot==22) then return end
     if edge and now >= edgeEnd then edge = nil end
     if type(ms) ~= "number" or ms <= lastMS or ms-lastMS > 250 then resetDelivery() end
     if type(ms) ~= "number" then return end
     lastMS = ms
-    if edge and audio.move then
+    if edge and (edge<0 or audio.move) then
         local x,y,z=acousticPoint(car,info,false)
-        if type(x)=="number" then pcall(audio.move,edge,x,y,z) end
+        if edge<0 then
+            if type(x)=="number" and type(y)=="number" and type(z)=="number" and g82.listen() then
+                g82.send(string.format("M%d %.12g %.12g %.12g",-edge,x,y,z))
+            end
+        elseif type(x)=="number" then pcall(audio.move,edge,x,y,z) end
     end
     if now < slowUntil or rpm < floorRPM or rpm > ceilingRPM then loadAt,peak=nil,0 return end
     local gas = drive.sample(drive.primary,car,rpm,nil,drive.empty)
@@ -1459,7 +868,7 @@ local function delivery(car, rpm, ms, info, sig)
             and loadRPM>=liftRPM and rpm<=loadRPM+pickupRPM and rpm>=loadRPM*.76 then kind="lift" end
         loadAt,peak=nil,0
     end
-    if not kind or edge or now<edgeReady then return end
+    if not kind or (detail and kind~="catch") or edge or now<edgeReady then return end
     local speed=read("ENTITY::GET_ENTITY_SPEED","h->f32",car)
     if type(speed)~="number" or speed<9 or read("PAD::IS_CONTROL_PRESSED","i32,u32->b",0,0x65D24C98)~=false then return end
     local x,y,z=acousticPoint(car,info,false)
@@ -1467,15 +876,23 @@ local function delivery(car, rpm, ms, info, sig)
     local open=sig==info.doorKey
     local view=activeInside and not open and "in" or "out"
     local gain=info.gain*(open and .84 or sig==info.glassKey and .82 or activeInside and (vehicle.openAir and .94 or CONFIG.insideGain) or CONFIG.outsideGain)
-    local path="EngineToneAudio/"..accentPrefix..view.."_"..kind..".wav"
+    if not info.pilot then return end
     local began=audioClock()
-    if info.pilot then path="EngineToneAudio/five_"..(info.pilot==14 and "demonb_" or accentPrefix)..view.."_"..kind..".wav" end
-    local ok,id=pcall(audio.play_at,path,x,y,z,{volume=CONFIG.suiteGain*gain*(kind=="lift" and .56 or .46),near=CONFIG.near,far=CONFIG.far})
+    local path=not detail and "EngineToneAudio/five_"..(info.pilot==14 and "demonb_" or accentPrefix)..view.."_"..kind..".wav"
+    local vol=CONFIG.suiteGain*gain*(kind=="lift" and .56 or .46)
+    local ok,id=true,nil
+    if detail then id=g82.prepare("rd_"..detail..view.."_catch",x,y,z,vol)
+    elseif info.pilot==20 then id=g82.prepare("five_m2_"..view.."_"..kind,x,y,z,vol) end
+    if detail and not id then return end
+    if not id then ok,id=pcall(audio.play_at,path,x,y,z,{volume=vol,near=CONFIG.near,far=CONFIG.far}) end
     local cost=(audioClock()-began)*1000
     if ok and type(id)=="number" then
         edge,edgeEnd,edgeReady=id,now+(kind=="lift" and .44 or .22),now+(kind=="lift" and .66 or .38)
         plays+=1
-        if plays<=3 or cost>worst+.5 then
+        if info.pilot==20 and (not g82[kind] or g82[kind]~=(id<0 and "prepared" or "direct") or cost>3) then
+            g82[kind]=id<0 and "prepared" or "direct"
+            log(string.format("M4 G82 %s %s, play %.3f ms",kind,g82[kind],cost))
+        elseif plays<=3 or cost>worst+.5 then
             log(string.format("%s %s at %.0f rpm, play %.3f ms",vehicle.label,kind,rpm,cost))
         end
         worst=math.max(cost,worst)
@@ -1519,17 +936,20 @@ end
 -- Keep its single short voice separate from recurring RPM and camera binds.
 local armed, startVoice, startEnd, startLock = false, nil, 0, 0
 local function cancelStart()
-    if startVoice then pcall(audio.stop, startVoice) end
-    armed, startVoice = false, nil
+    if startVoice then pcall(g82.stop, startVoice) end
+    armed, startVoice, g82.deadline, g82.reason = false, nil, nil, nil
 end
 -- A recent run on the same handle is a proxy, not an engine temperature reading.
 local recentPilot = {car=nil, since=0, last=0}
 local function playStart(car, info, inside, sig)
-    if (info.pilot and info.pilot>=35) or (info.pilot==12 and vehicle and vehicle.prefix=="cayman_") or info.pilot==11 or info.pilot==22 then return end -- Keep donor-only running routes free of earlier synthetic accents.
+    local detail=g82.detail[info.pilot]
+    if detail~=vehicle.prefix then detail=nil end
+    if not detail and ((info.pilot and info.pilot>=35) or (info.pilot==12 and vehicle and vehicle.prefix=="cayman_") or info.pilot==11 or info.pilot==22) then return end
     local speed = read("ENTITY::GET_ENTITY_SPEED", "h->f32", car)
-    if type(speed) ~= "number" or speed < 0 or speed > 1.5 then return end
+    if type(speed) ~= "number" or not (speed>=0) then return "speed" end
+    if speed>1.5 then return end
     local x,y,z = acousticPoint(car,info,true)
-    if type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" then return end
+    if type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" then return "position" end
     local open = sig == info.doorKey
     local view = inside and not open and "in" or "out"
     local gain = info.gain * (open and .84 or sig == info.glassKey and .82 or inside and (vehicle.openAir and .94 or CONFIG.insideGain) or CONFIG.outsideGain)
@@ -1538,17 +958,47 @@ local function playStart(car, info, inside, sig)
         gain *= .80
         log(vehicle.label.." recent restart, reduced startup gain")
     end
-    local path = "EngineToneAudio/" .. vehicle.prefix .. info.exhaust .. "_" .. view .. "_start.wav"
+    if not info.pilot then return end
     local began = audioClock and audioClock()
-    if info.pilot then path="EngineToneAudio/five_"..(info.pilot==14 and "demonb_" or vehicle.prefix=="" and "fr36_" or vehicle.prefix)..view.."_start.wav" end
-    local ok,id = pcall(audio.play_at, path, x,y,z, {volume=CONFIG.suiteGain*gain, near=CONFIG.near, far=CONFIG.far})
+    local path=not detail and "EngineToneAudio/five_"..(info.pilot==14 and "demonb_" or vehicle.prefix=="" and "fr36_" or vehicle.prefix)..view.."_start.wav"
+    local ok,id=true,nil
+    if detail then id=g82.prepare("rd_"..detail..view.."_start",x,y,z,CONFIG.suiteGain*gain)
+    elseif info.pilot==13 or info.pilot==14 then
+        id=g82.prepare(string.sub(path,17,-5),x,y,z,CONFIG.suiteGain*gain)
+    end
+    if detail and not id then return g82.at==now and "sample" or "listener" end
+    if not id then ok,id=pcall(audio.play_at,path,x,y,z,{volume=CONFIG.suiteGain*gain,near=CONFIG.near,far=CONFIG.far}) end
     if ok and type(id) == "number" then
-        startVoice, startEnd, startLock = id, now + vehicle.startup, now + vehicle.startup + .5
+        startVoice, startEnd, startLock = id, now + (detail and g82.compact[info.pilot] and 1.60 or vehicle.startup), now + vehicle.startup + .5
         local ms = began and (audioClock() - began) * 1000 or nil
-        log("startup " .. vehicle.label .. " " .. view .. " " .. info.exhaust .. (ms and string.format(", play %.3f ms", ms) or ""))
+        log("startup " .. vehicle.label .. " " .. view .. " " .. info.exhaust .. (ms and string.format(", play %.3f ms", ms) or "") .. (id<0 and " prepared" or " direct"))
     else
         log("startup playback unavailable")
     end
+end
+-- A confirmed off sample is mandatory. Retry only before any voice was submitted.
+function g82.ignition(running,rpm)
+    if not armed then return false end
+    if not g82.deadline then g82.deadline=now+.26 end
+    if now>g82.deadline then
+        log("startup skipped "..vehicle.label.." "..(g82.reason or "telemetry"))
+        armed,g82.deadline,g82.reason=false,nil,nil
+        return false
+    end
+    if running~=true or rpm<400 then return false end
+    if now<startLock or rpm>2600 then
+        log("startup skipped "..vehicle.label..(rpm>2600 and " high RPM" or " lock"))
+        armed,g82.deadline,g82.reason=false,nil,nil
+        return false
+    end
+    return true
+end
+function g82.submit(car,info,inside,sig)
+    if CONFIG.suiteGain<=0 then armed,g82.deadline,g82.reason=false,nil,nil return end
+    if pendingStop then g82.reason="pending stop" return end
+    local reason=playStart(car,info,inside,sig)
+    if reason then g82.reason=reason return end
+    armed,g82.deadline,g82.reason=false,nil,nil
 end
 local function clear()
     stopMotor()
@@ -1571,6 +1021,14 @@ local function item(car, slot)
 end
 -- Exact spawn IDs only. Never infer a powertrain from class, pitch or handling slot.
 -- Reuse the approved engine profile object, preserving pilot/door/start/parked routes.
+-- No genuine pull/coast source yet. Leave the game engine audible.
+-- Prune before building aliases so a replacement cannot select a retired bank.
+drive.nativeOnly={}
+for _,name in {"patriot3","bison","fcr","bison4","alvinov1","sovereign107","sanchez","manchez","bison3800"} do
+    local key=modelKey(name)
+    drive.nativeOnly[key]=true
+    models[key]=nil
+end
 drive.aliases={}
 for spawn,base in {
     skyline_r32="elegy",cmc_skyline_r32_vspecii="elegy",bnr32="elegy",
@@ -1579,10 +1037,12 @@ for spawn,base in {
     mustang_gt_2024="dominator9",audi_rs3_8y="tailgater2",civic_typer_fk8="sugoi",
 } do
     local key=modelKey(spawn)
-    if not models[key] and not electric[key] and models[modelKey(base)] then
+    if not drive.nativeOnly[key] and not models[key] and not electric[key] and models[modelKey(base)] then
         drive.aliases[key]=models[modelKey(base)]
     end
 end
+-- Keep synthesized legacy sources out of the player, parked and traffic
+-- selectors. Resolve this once before installing aliases, never per frame.
 drive.match=true
 drive.character=0
 function drive.resolve(key)
@@ -1647,27 +1107,6 @@ local function cabinKey(car, info)
     end
     if doorOpen then return info.doorKey end
     return glassGap and info.glassKey or info.insideKey
-end
--- Legacy WAVs use the original band references and VISE throttle law.
--- Native VISE engine_bind only offers a player control ID for the entire voice.
-function drive.classic(car,rpm,info,inside,sig,x,y,z,yaw)
-    local open=sig==info.doorKey
-    local key=drive.wave(vehicle,info,inside and not open)
-    if not key then unbind() return end
-    local dir,fade=0,1
-    if not inside then
-        if not (x and y and z) then unbind() return end
-        local a,b,c=read("ENTITY::GET_ENTITY_COORDS","h,b->v3",car,true)
-        if not (a and b and c) then unbind() return end
-        local d=math.sqrt((a-x)^2+(b-y)^2+(c-z)^2)
-        fade=math.clamp((CONFIG.far-d)/(CONFIG.far-CONFIG.near),0,1)
-        dir=math.clamp(((a-x)*math.cos(yaw or 0)+(b-y)*math.sin(yaw or 0))/math.max(1,d),-1,1)
-    end
-    local gain=info.gain*(open and .84 or sig==info.glassKey and .82 or inside and (vehicle.openAir and .94 or CONFIG.insideGain) or CONFIG.outsideGain)
-    local gas=drive.sample(drive.primary,car,rpm,nil,drive.empty)
-    motion(string.format("L%d %d %d %d %d 0",key,math.floor(math.min(12000,rpm)+.5),math.floor(100*gas+.5),math.floor(1000*math.clamp(gain*fade,0,.72)+.5),math.floor(dir*72+.5)))
-    if not drive.legacy then log("vehicle WAV "..vehicle.label) end
-    drive.legacy,activeCar,activeInside,activeSignature=true,car,inside,sig
 end
 if not CONFIG.enabled or type(audio) ~= "table" or not vise.events or not vise.events.emit then
     log("disabled or VISE engine audio unavailable")
@@ -1750,9 +1189,9 @@ function near.pick(ped,car)
         if h==car or h==currentCar or not valid(h) or read("ENTITY::DOES_ENTITY_EXIST","h->b",h)~=true then continue end
         local d
         if q then
-            if q.rejected[h] then continue end
+            if q.rejected[h] or q.queued[h] then continue end
             d=near.point(h,q.x,q.y,q.z)
-            if d>18*18 or (#q.choices>=4 and d>=q.choices[4].d) then continue end
+            if d>29*29 or (#q.choices>=4 and d>=q.choices[4].d) then continue end
         else
             d=near.point(h,near.x,near.y,near.z)
             if h==near.car then d*=.75 end
@@ -1765,12 +1204,25 @@ function near.pick(ped,car)
         if q then
             if type(kind)~="table" then continue end
             local pace=read("ENTITY::GET_ENTITY_SPEED","h->f32",h)
-            if not (pace and pace>=0 and pace<=5.5) then continue end
+            if not (pace and pace>=0 and pace<=8) then continue end
+            if pace>5.5 or d>26*26 then
+                -- Only approaching slow traffic. Recheck actual range and speed before playback.
+                local last=q.track[h]
+                if last or q.tracked<32 then
+                    if not last then q.tracked+=1 end
+                    q.track[h]=d
+                end
+                if not last or d>=last-1 or d>26*26 then continue end
+            end
+            -- A crawling or stationary neighbor gets first refusal.
+            d+=pace*pace*3
+            if #q.choices>=4 and d>=q.choices[4].d then continue end
             local list=q.choices
             local pos=#list+1
             while pos>1 and list[pos-1].d>d do pos-=1 end
-            if #list>=4 then list[4]=nil end
-            table.insert(list,pos,{h=h,d=d,k=kind,key=key})
+            if #list>=4 then q.queued[list[4].h]=nil list[4]=nil end
+            q.queued[h]=true
+            table.insert(list,pos,{h=h,d=d,k=kind,key=key,closing=pace>5.5})
             continue
         end
         near.best,near.dist,near.candidate=h,d,kind
@@ -1786,7 +1238,7 @@ function near.replyRequest(msg)
     local id=near.ride:gsub(".",function(c)return string.format("%02X",string.byte(c))end)
     if id~=msg:sub(1,32) then return end
     if near.pending then return end
-    near.pending={own=near.ride,at=now+.24,firstCheck=now+.24,expires=now+1.75,effort=effort*.01,choices={},rejected={},checked=0}
+    near.pending={own=near.ride,at=now+.24,firstCheck=now+.24,expires=now+2.55,effort=effort*.01,choices={},rejected={},queued={},track={},tracked=0,checked=0}
     near.list,near.best=nil,nil
     near.scan=math.min(near.scan,now+.06)
 end
@@ -1796,7 +1248,7 @@ function near.respond(h,k,d,v,driver)
     if now>q.expires or near.ride~=q.own or not near.responses or not suiteIce or CONFIG.suiteGain<=0 then
         near.pending=nil return
     end
-    if type(k)~="table" or v>5.5 or d>24 or not valid(driver) or driver==near.ped or now<(q.retry or 0) then return end
+    if type(k)~="table" or v>(q.closing and 8 or 5.5) or d>29 or not valid(driver) or driver==near.ped or now<(q.retry or 0) then return end
     q.retry=now+.075
     local own=q.own
     if not valid(own) or read(SEAT,"h,i32->h",own,-1)~=near.ped
@@ -1808,7 +1260,7 @@ function near.respond(h,k,d,v,driver)
     if not pace or pace>2.5 then near.pending=nil return end
     local x,y,z=read("ENTITY::GET_ENTITY_COORDS","h,b->v3",own,true)
     local a,b,c=read("ENTITY::GET_ENTITY_COORDS","h,b->v3",h,true)
-    if not (a and b and c and x and y and z) or math.abs(c-z)>2 or (x-a)^2+(y-b)^2>18^2 then return end
+    if not (a and b and c and x and y and z) or math.abs(c-z)>2 or (x-a)^2+(y-b)^2>26^2 then return end
     if read("PED::IS_PED_HUMAN","h->b",driver)~=true or read("PED::IS_PED_A_PLAYER","h->b",driver)~=false
         or read("PED::_IS_PED_A_COP","h->b",driver)~=false or read("PLAYER::_GET_PARTNER_PED","->h")==driver
         or read("PED::IS_PED_DEAD_OR_DYING","h,b->b",driver,true)~=false
@@ -1818,12 +1270,14 @@ function near.respond(h,k,d,v,driver)
         or read("ENTITY::IS_ENTITY_A_MISSION_ENTITY","h->b",h)~=false
         or read("ENTITY::_ENTITY_IS_IN_ANY_SCRIPTED_SCENE","h->b",driver)~=false
         or read("ENTITY::_ENTITY_IS_IN_ANY_SCRIPTED_SCENE","h->b",h)~=false
-        or read("ENTITY::HAS_ENTITY_CLEAR_LOS_TO_ENTITY","h,h,b,b->b",h,own,false,true)~=true then return end
+        then return end
+    if read("ENTITY::HAS_ENTITY_CLEAR_LOS_TO_ENTITY","h,h,b,b->b",h,own,false,true)~=true
+        and ((x-a)^2+(y-b)^2>100 or read("ENTITY::HAS_ENTITY_CLEAR_LOS_TO_ENTITY","h,h,b,b->b",own,h,false,true)~=true) then return end
     near.pending=nil
     near.set(h,k)
     near.list,near.best=nil,nil
     near.next=now
-    q.choices,q.rejected=nil,nil
+    q.choices,q.rejected,q.queued,q.track=nil,nil,nil,nil
     q.driver,q.start=driver,now
     q.span=.94+.34*q.effort
     q.top=math.min(k.bands[4].rpm*(.59+.27*q.effort),9000)
@@ -1846,10 +1300,11 @@ function near.tryReply()
         or read("ENTITY::GET_ENTITY_MODEL","h->u64",h)~=candidate.key
         or read("VEHICLE::GET_IS_VEHICLE_ENGINE_RUNNING","h->b",h)~=true then return end
     local v=read("ENTITY::GET_ENTITY_SPEED","h->f32",h)
-    if not (v and v>=0 and v<=5.5) then return end
+    if not (v and v>=0 and v<=(candidate.closing and 8 or 5.5)) then return end
     local driver=read(SEAT,"h,i32->h",h,-1)
     local d=math.sqrt(near.point(h,near.x,near.y,near.z))
     q.at=now
+    q.closing=candidate.closing
     near.respond(h,candidate.k,d,v,driver)
     if near.pending then q.at=now+.075 end
 end
@@ -1916,7 +1371,7 @@ function near.tick()
     local empty=not valid(driver)
     local rpm=evMode and v*50 or read("VEHICLE::GET_VEHICLE_ENVEFF_SCALE","h->f32",h)
     if not evMode then
-        if rpm and rpm>=150 and rpm<=12000 then
+        if rpm and rpm>=150 and rpm<=(k.pilotDefault==150 and 15000 or 12000) then
             if v>4 then near.ratio,near.lastGood=rpm/v,now end
         elseif v<1.5 or (near.rev and v<=5.5) then
             rpm=k.bands[1].rpm
@@ -1924,7 +1379,7 @@ function near.tick()
             rpm=math.clamp(v*near.ratio,k.bands[1].rpm,math.max(k.bands[4].rpm,6500))
         else rpm=nil end
     end
-    if not (rpm and rpm>=0 and rpm<=12000) then near.cancel() return end
+    if not (rpm and rpm>=0 and rpm<=(not evMode and k.pilotDefault==150 and 15000 or 12000)) then near.cancel() return end
     local gas=drive.sample(near.slot,h,rpm,v,empty)
     if now>=near.parts then
         near.parts=now+1
@@ -1935,7 +1390,7 @@ function near.tick()
         else
             local p=parts(h,k)
             near.softness=p.softness
-            near.id=p.pilot or drive.wave(k,p,false)
+            near.id=p.pilot
             near.extended=p.pilot and p.pilot>=100
             near.boost=key:match("^0[xX](%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x)$")
             if near.boost then near.boost="J"..near.boost:upper()..p.tag:sub(28,35)..p.tag:sub(37,44)..tostring(p.stage) end
@@ -2042,6 +1497,34 @@ local function suspend()
     candidateSignature = nil
     scanAt = now
 end
+-- Camera cuts can briefly make the player's vehicle look like moving traffic.
+-- Gate both routes before scanning. No startup event from an already running car.
+near.sceneAt=0
+function near.inScene()
+    if now<near.sceneAt then return near.scene end
+    near.sceneAt=now+.10
+    local active=read("ANIMSCENE::_IS_CUTSCENE_PLAYING","->b")
+    if active==true then
+        near.clearAt,near.fadeLimit=nil,nil
+        if not near.scene then
+            near.scene=true
+            suspend()
+            log("cutscene: engine and traffic suspended")
+        end
+    elseif near.scene then
+        near.fadeLimit=near.fadeLimit or now+1.5
+        if read(FADED,"->b")==true or (now<near.fadeLimit and read("CAMERA::IS_SCREEN_FADED_IN","->b")==false) then
+            near.clearAt=nil
+        elseif not near.clearAt then
+            near.clearAt=now+.18
+        elseif now>=near.clearAt then
+            near.scene,near.clearAt,near.pending,near.ped=nil,nil,nil,nil
+            near.check,near.scan,scanAt,lastGameTime=now,now,now,nil
+            log("cutscene: engine and traffic resumed")
+        end
+    end
+    return near.scene
+end
 local pausedBySuite=false
 local resumeSignature,resumeCar=nil,nil
 if vise.events and vise.events.on then
@@ -2075,11 +1558,11 @@ if audioClock and vise.ui and vise.ui.on_hud then
             bindId=nil
         end
         if startVoice then
-            local ok,removed=pcall(audio.stop,startVoice)
+            local ok,removed=pcall(g82.stop,startVoice)
             if ok and removed~=false then startVoice=nil end
         end
         if edge then
-            local ok,removed=pcall(audio.stop,edge)
+            local ok,removed=pcall(g82.stop,edge)
             if ok and removed~=false then edge=nil end
         end
     end)
@@ -2119,7 +1602,8 @@ vise.on_tick(function(dt)
     if not (suiteIce or suiteStart or suiteEv or near.fx) then near.cancel() return end
     now += math.min(dt, 1)
     if not native.available() then near.cancel() suspend() return end
-    if dt > 0.50 then suspend() lastGameTime=nil return end
+    if dt > 0.50 then near.sceneAt,near.clearAt=0,nil suspend() lastGameTime=nil return end
+    if near.inScene() then return end
     if room.pending and room.car and room.car==activeCar and raceLive==room.route and ROOM_REFLECTIONS then room.collect() end
     near.tick()
     local sentRoute=nil
@@ -2183,11 +1667,16 @@ vise.on_tick(function(dt)
         currentCar = car
         local model = read("ENTITY::GET_ENTITY_MODEL", "h->u64", car)
         vehicle = type(model) == "string" and drive.resolve(string.upper(model)) or nil
+        if type(model)=="string" and drive.nativeOnly[string.upper(model)] then
+            log("Game engine only, legacy loops retired "..model)
+        end
         ev=type(model)=="string" and electric[string.upper(model)] or nil
         if vehicle then
             if not models[string.upper(model)] then log("Add-on engine alias "..model.." -> "..vehicle.label) end
             setupDelivery()
-            if not vehicle.pilotDefault then motion("W"..tostring(warmIndex[vehicle.prefix])) end
+            if vehicle.pilotDefault and g82.detail[vehicle.pilotDefault]==vehicle.prefix then
+                g82.send("D"..vehicle.pilotDefault)
+            end
         elseif ev then
             log("electric route "..tostring(ev).." selected")
         end
@@ -2217,7 +1706,7 @@ vise.on_tick(function(dt)
     if not outsideIdle and (read("ENTITY::IS_ENTITY_DEAD","h->b",car)==true or
         (not (vehicle.startup and suiteStart) and read("VEHICLE::GET_IS_VEHICLE_ENGINE_RUNNING","h->b",car)==false)) then suspend() return end
     if outsideIdle and (faded==true or now-timerAt>=.10) then suspend() return end
-    if outsideIdle and (type(rpm)~="number" or not (rpm>=150 and rpm<=12000)) then
+    if outsideIdle and (type(rpm)~="number" or not (rpm>=150 and rpm<=(vehicle.pilotDefault==150 and 15000 or 12000))) then
         if (read("ENTITY::GET_ENTITY_SPEED","h->f32",car) or 0)>1.5 then suspend() return end
         -- Unoccupied vehicles can lose their RPM telemetry. Never reuse a
         -- throttle sample. The engine-running, seat and distance gates passed.
@@ -2236,7 +1725,13 @@ vise.on_tick(function(dt)
                 startVoice = nil
             elseif audio.move then
                 local x,y,z = acousticPoint(car,profile,true)
-                if type(x) == "number" then pcall(audio.move, startVoice, x,y,z) end
+                if type(x) == "number" then
+                    if startVoice<0 then
+                        if type(y)=="number" and type(z)=="number" then
+                            g82.send(string.format("M%d %.12g %.12g %.12g",-startVoice,x,y,z))
+                        end
+                    else pcall(audio.move, startVoice, x,y,z) end
+                end
             end
         end
         -- An already-running car, a camera change or a script reload is not a start.
@@ -2248,12 +1743,9 @@ vise.on_tick(function(dt)
             unbind()
             candidateSignature = nil
             return
-        elseif running == nil then
-            armed = false
-        elseif running == true and armed then
-            if rpm < 400 then return end
-            armed = false
-            ignition = now >= startLock and rpm <= 2600
+        elseif armed then
+            ignition = g82.ignition(running,rpm)
+            if armed and not ignition then return end
         end
     end
     if rpm < 150 and read("VEHICLE::GET_IS_VEHICLE_ENGINE_RUNNING","h->b",car)==true and (read("ENTITY::GET_ENTITY_SPEED","h->f32",car) or 0)<1.5 then rpm=vehicle.bands[1].rpm end
@@ -2266,15 +1758,21 @@ vise.on_tick(function(dt)
     -- Same camera coordinates / heading as Overrun. The player remains the only listener.
     local x,y,z = read(CAM_POS,"->v3")
     local _,_,yaw = read(CAM_ROT,"i32->v3",2)
-    if type(x) == "number" and type(yaw) == "number" then pcall(audio.listener,x,y,z,yaw) end
-    if ignition or now >= partsAt or profile == nil then
+    if type(x) == "number" and type(yaw) == "number" then
+        pcall(audio.listener,x,y,z,yaw)
+        if vehicle and (vehicle.pilotDefault==20 or vehicle.pilotDefault==13 or g82.detail[vehicle.pilotDefault]==vehicle.prefix) and type(y)=="number" and type(z)=="number" then
+            g82.x,g82.y,g82.z,g82.yaw,g82.at=x,y,z,yaw,now
+            if startVoice and startVoice<0 then g82.listen() end
+        end
+    end
+    if (ignition and not g82.reason) or now >= partsAt or profile == nil then
         profile = parts(car)
         partsAt = now + 1.0
     end
     local inside = not outsideIdle and read("CAMERA::_IS_IN_FULL_FIRST_PERSON_MODE","->b") == true
     if not inside then cabinAt = 0 end
     local sig = inside and cabinKey(car, profile) or profile.outsideKey
-    if ignition and CONFIG.suiteGain>0 and not pendingStop then playStart(car, profile, inside, sig) end
+    if ignition then g82.submit(car,profile,inside,sig) end
     if profile.pilot then
         if recentPilot.car~=car or recentPilot.route~=profile.pilot or now-recentPilot.last>=120 then
             recentPilot.route=profile.pilot
@@ -2289,7 +1787,7 @@ vise.on_tick(function(dt)
         return
     end
     local race=stamp and profile.pilot
-    if race and race==rst.ready and stamp<raceUntil and rpm==rpm and rpm<=12000 then
+    if race and race==rst.ready and stamp<raceUntil and rpm==rpm and rpm<=(race==150 and 15000 or 12000) then
         if bindId or drive.legacy then unbind() end
         if pendingStop then return end
         local open=sig==profile.doorKey
@@ -2315,6 +1813,7 @@ vise.on_tick(function(dt)
             -- Make room for the existing start bark and ease back to full gain.
             if startVoice then perspective *= 1-.22*math.clamp((startEnd-now-.40)/.75,0,1) end
         end
+        if race==59 or race==60 or race==75 then perspective *= drive.bankTrim(race,rpm) end
         raceLevel=math.floor(math.clamp(profile.gain*perspective*attenuation,0,.72)*1000+.5)
         if raceLive~=race then log(rst[race].." | "..profile.tag) end
         updateRoom(car,race)
@@ -2339,11 +1838,5 @@ vise.on_tick(function(dt)
         return
     end
     if CONFIG.suiteGain==0 then return end
-    drive.classic(car,rpm,profile,inside,sig,x,y,z,yaw)
-    if not outsideIdle and suiteEdge and audioClock and not startVoice and (now>=slowUntil or edge) then
-        delivery(car,rpm,gameTime,profile,sig)
-    end
-    if not reportAt then reportAt=now+15
-    elseif now>=reportAt then reportAt=now+60 pcall(reportCost) end
 end)
-log("0.37-road.10 ready; 149 combustion, 8 electric routes; FR36, Demon, ZL1, Mustang GT, C8, Charger 392, Carrera S, M2, RC F, Huracan, Urus, R32 GT-R, Civic Type R, E63 S, X5 M, Viper, Aventador SV, RS3, RS5, CTS-V, Project 8, Cayman S, California, W212 E63, G63, Macan Turbo, IS300, E30 M3, AE86, Diablo, F512 M, Senna, SF90, C7, Cobra R, M6, Durango, 300C, Continental GT, Escalade ESV, Raptor, Eclipse, Aristo, S197, Carrera 3.2, Cullinan, A7, Zerouno, P530, Navigator L, Suburban, LTZ, Tundra, Silverado, Ram 1500, Wrangler JK, Charger RT, Divo W16, Dawn V12, GLS 550, Range Rover Sport 5.0, Impala SS LT1, Mustang 289, Sting Ray 327, Challenger 440, Accord J35, Bronco 2.7, Crown Victoria 4.6, Durango 5.9, RAV4 2.5, Daytona Coupe 289, Expedition 3.5, Taurus 3.5, Explorer Sport 3.5, Sport Trac 4.6, Crown Victoria 98, Nova 350, C10 350, Ram 5.9, C20 454, Explorer XLT 4.0, Crown Victoria 272, Panigale V4, Ninja ZX10R, Road King 107, YZ450F, Raptor 700, WR450F, Cummins 6.7, Power Stroke 6.7, Firebird 400, Trans Am 305, Chevelle 350, El Camino 350, 442 400, Javelin 401, Riviera 425, Continental 430, K10 350, Hilux 22R, Q45 VK45DE, Eclipse GT 6G75, Patrol TB42, F100 Y-block 272, Camry 3.0 1MZ-FE, Mark VIII 4.6, Reatta 3800, Seville STS 4.6, Ranchero 351C, F250 390 FE, Ranger 2.3, Eldorado 390, Eldorado 425, Fleetwood HT4100, Malibu 305, Express 5.7, CRX Si 1.5, Ram 5.9 12V, Sonic 1.4T, Jetta 1.4 TSI, Caravan 3.6, Skylark 3300, Impala 305, Scrambler 258, Cummins 5.9 CR, S10 2.8, Econoline 5.4, Express 6.0, Transit 3.5 EB, R nineT boxer, Mercury flathead, Deuce flathead, Comet 170, Bronco 302, H1 6.2 diesel, Baja 1600, Regal 2.0T, Kingswood 400, Stratus 2.7, Tradesman 318, Maxi 360, Cougar 289, F650 6.7, F250 6.7, Crew Chief 3.6, Transit 3.7, Buggy 1600, Mustang Baja 289, Southwind 454")
+log("0.37-road.12-diag ready, 140 donor combustion, 9 game-only, 8 electric routes")

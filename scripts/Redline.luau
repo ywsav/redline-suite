@@ -1,6 +1,6 @@
--- Redline Automotive Overhaul 1.1.2 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
+-- Redline Automotive Overhaul 1.1.3 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
 -- Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.txt.
--- Redline Suite 1.1.2. Settings revision 9. Handset 5. Redline Audio and both VISE routes share settings. No global shortcuts.
+-- Redline Suite 1.1.3. Settings revision 9. Handset 5. Redline Audio and both VISE routes share settings. No global shortcuts.
 local bus,db=vise.events,vise.storage
 if not (bus and bus.on and bus.emit) then
     vise.log("[Redline] Event bus unavailable. Component defaults active.")
@@ -452,6 +452,19 @@ local function pauseStep(dt)
         if not send then announce() end
     end
 end
+-- Private timing. Disjoint costs, at most one report per ten seconds.
+local tm=vise.time and vise.time.clock
+local began,lastReport,phoneStart,phoneEnd,panelEnd,paintMS,writeMS,stage=0,-math.huge,0,0,0,0,0,"idle"
+local function reportTick()
+    if not tm then return end
+    local stop=tm()
+    local ms=(stop-began)*1000
+    if ms<2 or stop-lastReport<10 then return end
+    lastReport=stop
+    vise.log(string.format("[Redline] slow tick %.3f ms (%s) | guard %.3f phone %.3f draw %.3f VISE %.3f events %.3f save %.3f",
+        ms,stage,(phoneStart-began)*1000,math.max(0,(phoneEnd-phoneStart)*1000-paintMS),
+        paintMS,(panelEnd-phoneEnd)*1000,math.max(0,(stop-panelEnd)*1000-writeMS),writeMS))
+end
 -- Redline Audio | handset 5. No second settings store, audio tick, or key subscription.
 local function makeHandset()
     local gui, native, input = vise.gameui, vise.native, vise.input
@@ -460,7 +473,15 @@ local function makeHandset()
         and phone.app_poll and phone.overlay_set and phone.screen_state and input.pad_just_pressed
         and input.just_pressed and native.handle_valid and native.call) then return end
 
-    local tile, icon, draw, surface
+    -- Initialize before the first input tick. A missing toolkit must leave VISE available.
+    local loadedAt=tm and tm()
+    local available,draw=pcall(require,"ui_kit_draw")
+    if not available or type(draw)~="table" or type(draw.begin_frame)~="function" then
+        vise.log("[Redline] Phone drawing unavailable. Use VISE Plugins.")
+        return
+    end
+    if loadedAt then vise.log(string.format("[Redline] Phone toolkit loaded at initialization in %.3f ms",(tm()-loadedAt)*1000)) end
+    local tile, icon, surface
     local visible, armed, dirty, queuedClose = false,false,false,false
     local tries, idle, waiting, age = 0,0,0,0
     local pending, retryAfter = 0,1.5
@@ -858,6 +879,7 @@ local function makeHandset()
                 tries+=1
                 if tries>=5 then retryAfter=15 end
                 if not icon then
+                    stage="icon"
                     local value=makeIcon()
                     if type(value)=="number" or type(value)=="string" then icon=value end
                 end
@@ -895,7 +917,7 @@ local function makeHandset()
                 return
             end
             pending=0
-            if not draw then draw=require("ui_kit_draw") end
+            stage="open"
             if not phone.overlay_set(tile,true,"Redline Audio") then return end
             visible,armed,held,waiting,dirty,age,confirm,section,index=true,false,nil,0,true,0,false,0,1
             guardGrid()
@@ -918,12 +940,17 @@ local function makeHandset()
         end
         phone.app_poll(tile) -- consume queued self-clicks even on Back's release frame
         guardGrid()
+        stage="active"
         local consumed=backStep()
         if not visible or leaving then return end
         if not consumed and surface and surface.bound then controls(dt) end
         -- The Extensions bridge may be absent and leave its own changed flag set.
         if send then dirty=true end
-        if present(dt,observed) then waiting=0 else
+        local t=tm and tm()
+        if dirty or not surface or age==4 or age==13 then stage=if age==0 then "first draw" else "repaint" end
+        local shown=present(dt,observed)
+        if t then paintMS=(tm()-t)*1000 end
+        if shown then waiting=0 else
             waiting+=dt
             if waiting>1.5 then close();vise.log("[Redline] Handset unavailable. Use VISE Plugins.") end
         end
@@ -939,8 +966,10 @@ local phoneTick,phoneUnload=makeHandset()
 
 
 vise.on_tick(function(dt)
-    if scan<=#times then scanStartup(dt) end
+    if tm then began=tm();stage="idle";paintMS,writeMS=0,0 end
+    if scan<=#times then stage="startup";scanStartup(dt) end
     if master or suspended then pauseStep(dt) end
+    if tm then phoneStart=tm() end
     if phoneTick then
         local ok,why=pcall(phoneTick,dt,suspended)
         if not ok then
@@ -949,7 +978,8 @@ vise.on_tick(function(dt)
             vise.log("[Redline] Phone stopped. Use VISE Plugins. "..tostring(why))
         end
     end
-    if not initialized then mount()
+    if tm then phoneEnd=tm() end
+    if not initialized then stage="mount";mount()
     elseif bridge then
         if retry>0 then
             retry=math.max(0,retry-math.max(0,dt or 0))
@@ -962,7 +992,8 @@ vise.on_tick(function(dt)
             end
         end
     end
-    if not send then return end
+    if tm then panelEnd=tm() end
+    if not send then reportTick();return end
     send=false
     announce()
     pcall(bus.emit,"redline.panel","C"..tostring(compat)..((detected or external) and "1" or "0"))
@@ -970,6 +1001,7 @@ vise.on_tick(function(dt)
     pcall(bus.emit,"redline.panel","M"..mix)
     pcall(bus.emit,"redline.panel","D"..style)
     pcall(bus.emit,"redline.panel",snapshot())
+    local io=tm and tm()
     if saveContact then
         saveContact=false
         local value=contact and "1" or "0"
@@ -1003,12 +1035,14 @@ vise.on_tick(function(dt)
             vise.log("[Redline] Audio reset could not be saved. Manager request remains pending.")
         end
     end
+    if io then writeMS=(tm()-io)*1000 end
     local bits=master and flags or off
     if sharing() then bits="0000"..bits:sub(5,9).."00"..bits:sub(12,12).."00000"..bits:sub(18,18) end
     if not pcall(publish,bits) then
         vise.log("[Redline] Settings event failed")
         return
     end
+    io=tm and tm()
     if dirtyMode then
         dirtyMode=false
         local selected=tostring(compat)
@@ -1027,6 +1061,8 @@ vise.on_tick(function(dt)
         local written=pcall(function() db.set(key,value) assert(db.get(key)==value) end)
         vise.log(written and "[Redline] Saved "..value or "[Redline] Applied for this session only")
     end
+    if io then writeMS+=(tm()-io)*1000 end
+    reportTick()
 end)
 vise.on_unload(function(reason)
     if phoneUnload then pcall(phoneUnload) end
@@ -1035,4 +1071,4 @@ vise.on_unload(function(reason)
     announce()
     pcall(publish,defaults,true)
 end)
-vise.log("[Redline] Suite 1.1.2 ready (VISE + handset 5)")
+vise.log("[Redline] Suite 1.1.3 ready (VISE + handset 5)")

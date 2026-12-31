@@ -7,13 +7,33 @@
 **Your build finally sounds like your build.**<br>
 Engine sound, turbo, supercharger, exhaust pops, flames and downshifts for GTA VI story mode. Tuned against real vehicles and driven by the parts on your car.
 
-**149 engine profiles** · **8 electric and hybrid profiles** · **10,058 sounds** · **4 drive modes** · **7 volume levels**
+**140 engine profiles** · **8 electric and hybrid profiles** · **6,319 sounds** · **4 drive modes** · **7 volume levels**
 
-[**Redline Manager for Windows**](https://github.com/ywsav/redline-suite/releases/download/v1.1.2/Redline-Manager-1.0.7.exe) · [**Download Redline 1.1.2 · Full install**](https://github.com/ywsav/redline-suite/releases/download/v1.1.2/Redline-1.1.2-FULL.zip) · [**Update from complete 1.1.1**](https://github.com/ywsav/redline-suite/releases/download/v1.1.2/Redline-1.1.2-UPDATE-from-1.1.1.zip) · [**Watch the showcase**](https://youtu.be/r12GhWq3ho4) · [**Join the Discord**](https://discord.gg/Pkmt8JjHfd) · [Install](#install) · [Quick fixes](#quick-fixes) · [What each part does](#what-each-part-does) · [How to set it off](#how-to-set-it-off) · [Car list](#engine-profiles)
+[**Redline Manager for Windows**](https://github.com/ywsav/redline-suite/releases/download/v1.1.3/Redline-Manager-1.0.9.exe) · [**Download Redline 1.1.3 · Full install**](https://github.com/ywsav/redline-suite/releases/download/v1.1.3/Redline-1.1.3-FULL.zip) · [**Update from complete 1.1.2**](https://github.com/ywsav/redline-suite/releases/download/v1.1.3/Redline-1.1.3-UPDATE-from-1.1.2.zip) · [**Watch the showcase**](https://youtu.be/r12GhWq3ho4) · [**Join the Discord**](https://discord.gg/Pkmt8JjHfd) · [Install](#install) · [Quick fixes](#quick-fixes) · [What each part does](#what-each-part-does) · [How to set it off](#how-to-set-it-off) · [Car list](#engine-profiles)
 
 </div>
 
 **New to Redline?** Use the Manager or the full install. No earlier version is needed.
+
+## New in 1.1.3: fuller sound from ignition to the next gear
+
+- **Fuller lift-offs and shifts** on 23 vehicle profiles.
+- **New start-up and after-shift detail** on 119 profiles, inside and outside the car. Listen to the engine settle into idle, then pick back up after an upshift. It is made from each car's existing engine sounds.
+- **2019 Charger (Buffalo 6) and BMW M4 G82 (Cypher)** are in the main download now. No extra pack needed.
+- **Deeper Corvette sound** for the Coquette D10, and custom sound for the Blazer 4 and Carbon RS.
+- **People react to braked revs** as well as launch pops.
+- **Quiet cutscenes.** Engine sound no longer cuts in.
+- **Annis Elegy (Skyline):** still experimental and a work in progress.
+
+## Control your car's sound from your phone
+
+Open **Redline Audio** on your in-game phone, then **Audio mixer**. Want more supercharger whine without louder pops? Turn each one up or down on its own. You can also change drive modes, flames and how people react.
+
+![Redline Audio on the phone home screen](images/11-phone-home.jpg)
+
+![Redline Audio sound controls](images/12-phone-controls.jpg)
+
+Look for the white **R** with red bars. Use the D-pad to adjust, Cross or A to select, and Circle or B to go back. **Not there?** Look under **Apps**. If your phone is full and will not scroll, use **Manager > Help & logs > Save Phone Unlock ZIP**, by Kingy420.
 
 ## New in 1.1.2: Skyline turbo, better flames and a phone app
 
@@ -47,7 +67,7 @@ Engine sound, turbo, supercharger, exhaust pops, flames and downshifts for GTA V
 
 ## Built on real numbers
 
-![149 engine profiles plus 8 electric and hybrid, 10,058 sounds, 1,000+ recordings measured, 7 volume levels, 4 drive modes](images/9-real-numbers.jpg)
+![140 engine profiles plus 8 electric and hybrid, 6,319 sounds, 1,000+ recordings measured, 7 volume levels, 4 drive modes](images/9-real-numbers.jpg)
 
 - **1,000+ recordings of real vehicles measured** while building the original profiles.
 - **From single-cylinders to a W16.** Cylinder layout and firing pattern are modeled. A cross-plane V8, a flat-six and an inline-four do not fire the same way, so they are not built the same way.
@@ -119,19 +139,21 @@ The handbrake is **Space** on keyboard, or **A** / **Cross** on a controller. Po
 
 ## Install
 
-[**Download Redline Manager 1.0.7 for Windows x64**](https://github.com/ywsav/redline-suite/releases/download/v1.1.2/Redline-Manager-1.0.7.exe) (optional, unsigned, needs .NET Framework 4.8). It downloads Redline from this repository, checks every file, makes a backup first and keeps your settings. Install VISE separately. Managers 1.0.4 and newer can update themselves. Older ones do not work with this version.
+[**Download Redline Manager 1.0.9 for Windows x64**](https://github.com/ywsav/redline-suite/releases/download/v1.1.3/Redline-Manager-1.0.9.exe) (optional, unsigned, needs .NET Framework 4.8). It downloads Redline from this repository, checks every file, makes a backup first and keeps your settings. Install VISE separately. Managers 1.0.4 and newer can update themselves. Older ones do not work with this version.
 
-**Already have Manager 1.0.4, 1.0.5 or 1.0.6?** Close the game, pick your game folder, click **Check for updates**, then **Update & restart**. The Manager updates itself, then your Redline files. Keep the Manager in a normal folder on your PC, such as Downloads or Documents, so it can replace itself.
+**Already have Manager 1.0.4 or newer?** Close the game, pick your game folder, click **Check for updates**, then **Update & restart**. The Manager updates itself, then your Redline files. Keep the Manager in a normal folder on your PC, such as Downloads or Documents, so it can replace itself.
 
 ### Manual downloads
 
-[**Download Redline 1.1.2 · Full install**](https://github.com/ywsav/redline-suite/releases/download/v1.1.2/Redline-1.1.2-FULL.zip) (1.22 GB) for a new install, an older version, missing sounds or if you are not sure. It includes every earlier update.
+[**Download Redline 1.1.3 · Full install**](https://github.com/ywsav/redline-suite/releases/download/v1.1.3/Redline-1.1.3-FULL.zip) (1.15 GB) for a new install, an older version, missing sounds or if you are not sure. It includes every earlier update.
 
-[**Update from complete 1.1.1**](https://github.com/ywsav/redline-suite/releases/download/v1.1.2/Redline-1.1.2-UPDATE-from-1.1.1.zip) (6.8 MB) only over a complete 1.1.1. It leaves Spool.ini alone.
+[**Update from complete 1.1.2**](https://github.com/ywsav/redline-suite/releases/download/v1.1.3/Redline-1.1.3-UPDATE-from-1.1.2.zip) (218 MB) only over a complete 1.1.2. It leaves Spool.ini alone.
 
-**Optional M4 and Charger pack:** [download](https://github.com/ywsav/redline-suite/releases/download/v1.1.2/Redline-1.1.2-OPTIONAL-M4-Charger.zip) (9.9 MB). Most players should skip it. It is a test profile for a Cypher replaced with a BMW M4 G82, and it changes every Cypher. Install normal 1.1.2 first and follow the README in the zip.
+**Used the old M4 and Charger pack?** Both are built in now. Do not copy the old pack, or its restore files, over 1.1.3.
 
-**Choose one standard download.** Have about 1.5 GB free, plus room for the download and a backup. GTA VI build 1.0.2.1 in offline story mode and VISE are required separately. The automatic GitHub source code archives do not include the sound libraries.
+**Want the disk space back?** 1.1.3 drops 4,590 old engine recordings, about 452 MB. Only the Manager can remove them from your game folder. It backs them up first and keeps files you edited. Copying a zip by hand leaves them there, which is harmless.
+
+**Choose one.** Have about 1.5 GB free, plus room for the download and a backup. GTA VI build 1.0.2.1 in offline story mode and VISE are required separately. The automatic GitHub source code archives do not include the sound libraries.
 
 ### Steps
 
@@ -139,7 +161,7 @@ The handbrake is **Space** on keyboard, or **A** / **Cross** on a controller. Po
 2. Find the runner folder with your newest vise.log. For LMB this is usually the bin folder.
 3. Use the Manager and pick that folder, or copy the scripts and plugins folders from the ZIP into it. Merge the folders and replace old Redline files. Keep your own plugins/Spool.ini if you changed it.
 4. Start the game and open **Pause > VISE Plugins > Redline Suite**. Resume the game to save your choices.
-5. Check the fresh vise.log for **Suite 1.1.2 ready**, **EngineToneMotion** ready and **Spool** loaded.
+5. Check the fresh vise.log for **Suite 1.1.3 ready**, **EngineToneMotion** ready and **Spool** loaded.
 
 Older changes are in the [changelog](CHANGELOG.md) and on the [releases page](https://github.com/ywsav/redline-suite/releases).
 
@@ -148,7 +170,8 @@ Older changes are in the [changelog](CHANGELOG.md) and on the [releases page](ht
 - **Tested on VODKA Continued.** Other runners are untested on this version.
 - The phone app needs a VISE version with phone app support. If it does not show up, the pause menu has the same settings.
 - A big flame can still miss if the game never gives a usable exhaust tip.
-- **149 profiles is not 149 new recordings.** Some cars share recordings or use a close match. Diesels, bikes, the ATV and some luxury cars are the most approximate.
+- **140 profiles is not 140 new recordings.** Some cars share recordings or use a close match.
+- **Nine vehicles use the game's own engine sound:** Sanchez, Manchez, FCR 1000, Alvino V1, Sovereign 107 and four diesel trucks (spawn names bison, bison3800, bison4 and patriot3).
 - Nitrous effects are experimental. Crowd and traffic reactions depend on who is nearby and what they are doing.
 - The game's own engine sound still plays underneath. Some LMB players have reported distorted engine sound. This update does not claim to fix that.
 - The VISE Plugins list may ignore a controller. Use the arrow keys, Enter and Esc there.
@@ -201,19 +224,20 @@ Car too loud? Start with **Engine and starts at 80%**. Downshift blips must be t
 Each profile is modeled on a real engine. Many now use edited recordings, credited under [Sound credits](#sound-credits). Some cars share recordings or use a close match. This mod is not connected to any car maker.
 
 <details>
-<summary><b>See all 149</b></summary>
+<summary><b>See all 140</b></summary>
 
-300C 5.7 · 442 400 · 718 Cayman S · A7 55 TFSI · Accord J35 · AE86 4A-GE · Aristo V300 · Aventador SV · Baja 1600 · Bronco 2.7 · Bronco 302 · Buggy 1600 · C10 350 · C20 454 · C7 Stingray · C8 · California 4.3 · Camry 3.0 1MZ-FE · Caravan 3.6 · Carrera 3.2 · Carrera S · Challenger 440 · Charger 392 · Charger RT 5.7 · Chevelle 350 · Civic Type R · Comet 170 · Continental 430 · Continental GT W12 · Cougar 289 · Crew Chief 3.6 · Crown Victoria 272 · Crown Victoria 4.6 · Crown Victoria 98 · CRX Si 1.5 · CTS-V · Cullinan · Cummins 5.9 CR · Cummins 6.7 · Dawn V12 · Daytona Coupe 289 · Demon · Deuce flathead · Diablo 5.7 · Divo W16 · Durango 5.9 · Durango SRT 392 · E63 AMG W212 · E63 S · Eclipse GS-T · Eclipse GT 6G75 · Econoline 5.4 · El Camino 350 · Eldorado 390 · Eldorado 425 · Escalade ESV · Expedition 3.5 · Explorer Sport 3.5 · Explorer XLT 4.0 · Express 5.7 · Express 6.0 · F100 Y-block 272 · F150 Raptor 3.5 · F250 390 FE · F250 6.7 · F512 M · F650 6.7 · Firebird 400 · Fleetwood HT4100 · FR36 · G63 AMG · GLS 550 · H1 6.2 diesel · Hilux 22R · Huracan · Impala 305 · Impala SS LT1 · IS300 2JZ-GE · Javelin 401 · Jetta 1.4 TSI · K10 350 · Kingswood 400 · M2 · M3 E30 S14 · M6 S85 · Macan Turbo 2.9 · Malibu 305 · Mark VIII 4.6 · Maxi 360 · McLaren Senna · Mercury flathead · Mustang 289 · Mustang Baja 289 · Mustang GT · Mustang GT S197 · Navigator L · Ninja ZX10R · Nova 350 · Panigale V4 · Patrol TB42 · Power Stroke 6.7 · Q45 VK45DE · R nineT boxer · R32 GT-R · Ram 1500 HEMI · Ram 5.9 · Ram 5.9 12V · Ranchero 351C · Range Rover P530 · Range Rover Sport 5.0 · Ranger 2.3 · Raptor 700 · RAV4 2.5 · RC F · Reatta 3800 · Regal 2.0T · Riviera 425 · Road King 107 · RS3 · RS5 · S10 2.8 · Scrambler 258 · Seville STS 4.6 · SF90 Stradale · Silverado 5.3 · Skylark 3300 · Sonic 1.4T · Southwind 454 · Sport Trac 4.6 · Sting Ray 327 · Stratus 2.7 · Suburban 5.3 · Suburban LTZ · SVT Cobra R · Taurus 3.5 · Tradesman 318 · Trans Am 305 · Transit 3.5 EB · Transit 3.7 · Tundra 5.7 · Urus · Viper · WR450F · Wrangler JK · X5 M · XE SV Project 8 · YZ450F · Zerouno V10 · ZL1
+300C 5.7 · 442 400 · 718 Cayman S · A7 55 TFSI · Accord J35 · AE86 4A-GE · Aristo V300 · Aventador SV · Baja 1600 · Bronco 2.7 · Bronco 302 · Buggy 1600 · C10 350 · C20 454 · C7 Stingray · C8 · California 4.3 · Camry 3.0 1MZ-FE · Caravan 3.6 · Carrera 3.2 · Carrera S · Challenger 440 · Charger 392 · Charger RT 5.7 · Chevelle 350 · Civic Type R · Comet 170 · Continental 430 · Continental GT W12 · Cougar 289 · Crew Chief 3.6 · Crown Victoria 272 · Crown Victoria 4.6 · Crown Victoria 98 · CRX Si 1.5 · CTS-V · Cullinan · Dawn V12 · Daytona Coupe 289 · Demon · Deuce flathead · Diablo 5.7 · Divo W16 · Durango 5.9 · Durango SRT 392 · E63 AMG W212 · E63 S · Eclipse GS-T · Eclipse GT 6G75 · Econoline 5.4 · El Camino 350 · Eldorado 390 · Eldorado 425 · Escalade ESV · Expedition 3.5 · Explorer Sport 3.5 · Explorer XLT 4.0 · Express 5.7 · Express 6.0 · F100 Y-block 272 · F150 Raptor 3.5 · F250 390 FE · F250 6.7 · F512 M · F650 6.7 · Firebird 400 · Fleetwood HT4100 · FR36 · G63 AMG · GLS 550 · Hilux 22R · Huracan · Impala 305 · Impala SS LT1 · IS300 2JZ-GE · Javelin 401 · Jetta 1.4 TSI · K10 350 · Kingswood 400 · M2 · M3 E30 S14 · M6 S85 · Macan Turbo 2.9 · Malibu 305 · Mark VIII 4.6 · Maxi 360 · McLaren Senna · Mercury flathead · Mustang 289 · Mustang Baja 289 · Mustang GT · Mustang GT S197 · Navigator L · Ninja ZX10R · Nova 350 · Patrol TB42 · Power Stroke 6.7 · Q45 VK45DE · R32 GT-R · Ram 1500 HEMI · Ram 5.9 · Ranchero 351C · Range Rover P530 · Range Rover Sport 5.0 · Ranger 2.3 · Raptor 700 · RAV4 2.5 · RC F · Reatta 3800 · Regal 2.0T · Riviera 425 · RS3 · RS5 · S10 2.8 · Scrambler 258 · Seville STS 4.6 · SF90 Stradale · Silverado 5.3 · Skylark 3300 · Sonic 1.4T · Southwind 454 · Sport Trac 4.6 · Sting Ray 327 · Stratus 2.7 · Suburban 5.3 · Suburban LTZ · SVT Cobra R · Taurus 3.5 · Tradesman 318 · Trans Am 305 · Transit 3.5 EB · Transit 3.7 · Tundra 5.7 · Urus · Viper · Wrangler JK · X5 M · XE SV Project 8 · Zerouno V10 · ZL1
 
 </details>
 
 ## Quick fixes
 | Problem | Try this |
 |---|---|
-| Most cars have no custom sound | On 1.1.0, update first: its audio could fail to start on many PCs. Otherwise install Redline-1.1.2-FULL.zip directly in your active runner folder. |
+| Most cars have no custom sound | On 1.1.0, update first: its audio could fail to start on many PCs. Otherwise install Redline-1.1.3-FULL.zip directly in your active runner folder. |
 | Redline is not in the menu | Check that `Redline.luau` is directly inside `scripts`, with no extra folder around it, and that you copied into the runner you actually play on. |
 | A Redline window is stuck on screen, or Insert crashes the game | Replace the old Redline files and use the pause menu route. |
 | The controller does nothing in the VISE Plugins list | Use the arrow keys, Enter and Esc there. Use the D-pad or left stick inside Redline Suite. |
+| Nobody reacts to my car | Turn off Kerosene's **Everyone Ignores You**. Some reactions can also end early. |
 | Settings did not save | Resume the game after changing them. |
 | No pops or flames | Fit the **top exhaust**, the last one in the shop's list. Big flames also need engine level 2 or higher. |
 | Launch pops stopped working | They moved in 1.1.0. Hold the handbrake, **brake** and throttle together at a stop. |
@@ -228,7 +252,7 @@ If engine audio sounds distorted, compare the same car with **Engine running sou
 
 ### Good to know
 
-- The new Annis Elegy sound was approved in game on VODKA Continued. The rest of 1.1.2 was mostly checked offline. Other runners are untested on this version.
+- I drove the new sounds on VODKA Continued. Other runners are untested on this version.
 - **Back up first.** Keep a copy of your older Redline files so you can put them back.
 - **Known issue:** with side pipes on the Phoenix, a big flame can still come out of the rear.
 
@@ -257,7 +281,7 @@ Get help, report bugs, request cars and see what's coming next for Redline and m
 
 ## Sound credits
 
-The recordings behind these sounds belong to their creators, not to Redline. They are used with permission. Redline edits, blends and tunes them for GTA VI.
+The recordings behind these sounds belong to their creators, not to Redline. They are used with permission or were shared as free to use. Redline edits, blends and tunes them for GTA VI.
 
 - **KCMIR0**, RB26DETT: Annis Elegy
 - **RV SOUND**, with the creators of the original Charger Redeye and C63 AMG packs
@@ -265,6 +289,7 @@ The recordings behind these sounds belong to their creators, not to Redline. The
 - **Sash**, sound packs used across many cars
 - **No Hesi**, sound packs used across several cars
 - **OFLU**, GK Spec R34 car bank
+- The creators of the free-to-use Yamaha Raptor 700 (DMC), Kawasaki ZX-10R (SC), Ford F-450 Power Stroke (Custom Audio Engineering Mod) and Skyline R33 recordings
 - **The creators of the Dark Horse and GM Camaro packs and the Challenger Demon pack**
 
 Please get their original sounds from them. Redline's license does not cover these recordings. Is your work in here without your name? Tell me on [Discord](https://discord.gg/Pkmt8JjHfd) and I'll add it.

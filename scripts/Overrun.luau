@@ -1003,6 +1003,7 @@ local function playAt(file, car, kind, stage, x, y, z, near, far, volume, group,
             {near=near, far=far, volume=math.min(4,volume)*mine.masterMix})
     end
     local took=(vise.time.clock()-began)*1000
+    clipCost.window=(clipCost.window or 0)+took
     if street then
         local stats=mine.prep.street
         if ok and type(id)=="number" and id<0 then
@@ -1240,44 +1241,134 @@ do
     local priorTap,held=-100,false
     local heardAt,heardCar,heardKind=-100,nil,nil
     local launchScan,launchPass=-100,0
-    -- The same physical footprint for every qualifying spectator event.
-    -- Intensity and cadence still decide whether there is a show to watch.
-    local crowdReach=21
+    -- All distances are civilian selection limits, not audio gain.
+    local ear={count=0,burstAt=-10,roof=0}
+    if vise.events and vise.events.on then
+        vise.events.on("redline.enclosure",function(msg)
+            if type(msg)~="string" then return end
+            if msg=="0" then ear.roomCar,ear.roof=nil,0 return end
+            if #msg==33 and msg:match("^[012]%x+$") then
+                ear.roomCar=msg:sub(2):gsub("%x%x",function(x)return string.char(tonumber(x,16))end)
+                ear.roof=tonumber(msg:sub(1,1))
+            end
+        end)
+    end
+    local bounds={blips={13,19},rev={17,27},supercharger={18,27},held={25,30},braced={25,30},
+        burnout={25,30},drift={25,30},donut={25,30},launch={30,40},antilag={30,40},
+        pop={25,30},pull={20,35}}
+    local function audible(j)
+        return j.launch or j.kind=="pop" or j.kind=="burnout" or j.kind=="blips"
+            or j.kind=="supercharger" or j.strong
+    end
+    local function reach(car,event,share,gas,duration)
+        local limits=bounds[event] or bounds.rev
+        local size=mine.supportedPipe and mine.litres or 2
+        local trim=mine.supportedPipe and mine.pipeLevel or 0
+        local energy=.29*share+.21*gas+.13*math.clamp((size-1)/6,0,1)
+            +.13*math.clamp(trim/4,0,1)+.12*math.clamp(duration/1.8,0,1)
+            +(mine.supportedPipe and (mine.pipeBoost or 0)>0 and .045 or 0)
+            +(ear.roomCar==car and ear.roof*.045 or 0)
+        if event=="launch" or event=="antilag" or event=="pop" then
+            energy+=.1*math.min(3,ear.count)
+        end
+        return limits[1]+(limits[2]-limits[1])*math.clamp(energy,0,1)
+    end
+    local function accelerating(car,speed,gas,share)
+        local prior,elapsed=ear.speed,now-(ear.at or -10)
+        local same=ear.car==car
+        ear.car,ear.speed,ear.at=car,speed,now
+        return same and prior and elapsed>.04 and elapsed<=.36 and speed>2 and speed<36
+            and gas>=.60 and share>=.25 and speed-prior>=1.25*elapsed and speed-prior<=22*elapsed
+    end
     local witnessUntil=0
     local lastRpm,lastAt,lastCar=0,-100,nil
     local sampleAt,job,warning=-100,nil,nil
     local recent,slot,firstPed={},0,0
-    local verify,phoneLease=nil,nil
-    local lastSpeech=-100
-    local function phoneEnd()
-        local q=phoneLease
-        phoneLease=nil
-        -- Leave pre-existing phones, changed states and recycled handles alone.
-        if q and alive(q.h) and read("ENTITY::GET_ENTITY_MODEL","h->u64",q.h)==q.actor
-            and read("MOBILE::_GET_MOBILE_PHONE_STATE_FOR_PED","h->i32",q.h)==28
-            and read("MOBILE::_GET_MOBILE_PHONE_MODEL_FOR_PED","h->u64",q.h)==q.model then
-            read("MOBILE::_DESTROY_MOBILE_PHONE_FOR_PED","h,b,b->",q.h,false,false)
+    local verify=nil
+    local lastSpeech,nextSpeechTry=-100,0
+    -- Bounded per-session observations. Only the game tick calls natives.
+    local crowd={fans={},booked={},nextGather=0,nextFan=0,people={},serial=0,count=0,pending={},plots={},mode=0,keys=0,scan=0,
+        modes={"observe","glance","cheer","film","disapproval"},nextLook=0}
+    function crowd.person(h,actor)
+        local r=crowd.people[h]
+        if r and r.actor==actor and now-r.last<26 then return r end
+        if crowd.count>=48 then
+            local oldest,lo=nil,math.huge
+            for k,v in crowd.people do if v.last<lo then oldest,lo=k,v.last end end
+            if oldest then crowd.people[oldest]=nil crowd.count-=1 end
+        end
+        crowd.serial+=1
+        r={id=crowd.serial,actor=actor,last=now,heat=0,seen=-100,cool=0,trait=(crowd.serial*37+(string.byte(h,1) or 0))%100}
+        if not crowd.people[h] then crowd.count+=1 end
+        crowd.people[h]=r
+        return r
+    end
+    function crowd.note(r,msg)
+        if not r then return end
+        r.status=msg r.last=now
+        log(string.format("audience t=%.2f P%d %s",now,r.id,msg))
+        if crowd.mode>0 then crowd.status="P"..r.id.." "..msg end
+    end
+    function crowd.visible(h)
+        return read("ENTITY::IS_ENTITY_ON_SCREEN","h->b",h)==true and read("ENTITY::IS_ENTITY_OCCLUDED","h->b",h)==false
+    end
+    function crowd.plot(h,r,msg)
+        if crowd.mode==0 then return end
+        local a,b,c=read("ENTITY::GET_ENTITY_COORDS","h,b->v3",h,true)
+        if not c then return end
+        local bx,by=buffer.create(8),buffer.create(8)
+        if read("GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD","v3,buf,buf->b",a,b,c+1.18,bx,by)==true then
+            crowd.plots[r.id%24]={x=buffer.readf32(bx,0),y=buffer.readf32(by,0),at=now,r=r,msg=msg}
         end
     end
-    local function film(h,me)
-        if phoneLease or read("MOBILE::_GET_MOBILE_PHONE_STATE_FOR_PED","h->i32",h)~=-1
-            or read("MOBILE::_CAN_PED_ENTER_MOBILE_PHONE_STATE","h,i32,b->b",h,28,false)~=true
-            or read("PED::IS_PED_RUNNING_MOBILE_PHONE_TASK","h,b->b",h,false)~=false then return false end
-        local model=read("MOBILE::_GET_MOBILE_PHONE_MODEL_FOR_PED","h->u64",h)
-        local actor=read("ENTITY::GET_ENTITY_MODEL","h->u64",h)
-        if type(actor)~="string" or type(model)~="string" or not model:match("^0[xX]%x+$")
-           or not model:find("[1-9a-fA-F]",3) then return false end
-        if not pcall(native.call,"MOBILE::_CREATE_MOBILE_PHONE_FOR_PED","h,i32,i32,f32,b,u64,b->",h,0,28,3.8,false,model,false) then return false end
-        phoneLease={h=h,actor=actor,model=model,untilAt=now+3.65,check=now+.5}
-        log("audience "..job.kind.." film requested")
+    if vise.ui and vise.ui.on_hud and vise.ui.viewport_size and vise.ui.draw_text then
+        vise.ui.on_hud(function()
+            if crowd.mode==0 or mine.away then return end
+            local w,h=vise.ui.viewport_size()
+            vise.ui.draw_text(24,90,"Redline / "..crowd.modes[crowd.mode].."   Ctrl+Shift+F9 cycle / F10 attempt",1,.82,.25,1)
+            vise.ui.draw_text(24,111,crowd.status or "Waiting for a rev",1,1,1,1)
+            for _,p in crowd.plots do
+                if now-p.at<1.35 then
+                    vise.ui.draw_text(p.x*w-55,p.y*h,"P"..p.r.id.." "..p.msg,1,p.r.selected and .65 or 1,.35,1)
+                end
+            end
+        end)
+    end
+    function crowd.controls()
+        if now<crowd.keys or not vise.input or not vise.input.is_key_down then return end
+        crowd.keys=now+.10
+        local key=vise.input.is_key_down
+        local chord=key(17) and key(16)
+        local k=chord and (key(120) and 1 or key(121) and 2) or 0
+        if k==1 and crowd.prev~=1 then
+            crowd.mode=(crowd.mode+1)%6 crowd.request=nil crowd.status=nil table.clear(crowd.plots)
+        elseif k==2 and crowd.prev~=2 and crowd.mode>=2 then
+            crowd.request=now+1.2 crowd.status="Waiting for safe stationary test"
+        end
+        crowd.prev=k
+    end
+    -- Scenario identifiers from kziox's KZIOX Tuned Exhaust street module.
+    -- Use the game's own prop lifecycle. Never clear ambient tasks or destroy a phone.
+    local function fanScenario(h,me,x,y,a,b)
+        if verify or not job.actor or not job.person or job.speed>=.35 or not crowd.visible(h)
+            or read("PED::IS_PED_USING_ANY_SCENARIO","h,b->b",h,true)~=false
+            or read("TASK::IS_PED_STILL","h->b",h)~=true then return false end
+        local hash=job.film and 0xF7356024 or 0x739EC644
+        local ms=job.film and 6000 or 3800
+        local ok=pcall(native.call,"TASK::TASK_START_SCENARIO_IN_PLACE_HASH","h,u32,i32,b,u32,f32,b->",
+            h,hash,ms,true,0,math.atan2(a-x,y-b),false)
+        if not ok then crowd.note(job.person,job.label.." scenario request failed") return false end
+        verify={h=h,me=me,actor=job.actor,r=job.person,label=job.label,kind=job.kind,scenario=hash,
+            at=now+.38,expected=now+ms*.001,untilAt=now+ms*.001+1.6,deadline=now+1.85}
+        crowd.note(job.person,job.label.." scenario requested "..ms.."ms")
         return true
     end
     local function speak(h,me,label)
-        if now-lastSpeech<15 or label=="phone" or not vise.joaat or #me~=16
+        if now<nextSpeechTry or now-lastSpeech<15 or label=="phone" or not vise.joaat or #me~=16
             or read("AUDIO::IS_ANY_SPEECH_PLAYING","h->b",h)~=false
             or read("AUDIO::IS_ANY_SPEECH_PLAYING","h->b",me)~=false
             or read("AUDIO::IS_AMBIENT_SPEECH_DISABLED","h->b",h)~=false then return end
-        lastSpeech=now
+        nextSpeechTry=now+2
         -- Ask the actor's own voice once. Never interrupt or force speech.
         local context=label=="disapproval" and 0x26EE6CFC or vise.joaat("GENERIC_SHOCKED_HIGH")
         if type(context)~="number" then return end
@@ -1288,24 +1379,13 @@ do
         buffer.writeu32(b,60,2) buffer.writeu32(b,64,2)
         buffer.writeu8(b,68,1) buffer.writeu8(b,69,0) buffer.writeu8(b,70,1)
         local ok=read("AUDIO::PLAY_PED_AMBIENT_SPEECH_NATIVE","h,sbuf->b",h,b)
+        if ok==true then lastSpeech=now end
         log("audience "..label.." speech accepted="..tostring(ok))
         return ok==true
     end
     function mine.wantsAudience(probe)
         return (CROWD_REACTIONS or POLICE_WARNINGS) and mine.masterMix>0 and mine.map~="Quiet"
             and (probe or mine.stage~=nil or mine.standout or mine.supportedPipe)
-    end
-    function mine.phoneTick()
-        local q=phoneLease
-        if not q then return end
-        if now>=q.untilAt or mine.away or not CROWD_REACTIONS or mine.masterMix<=0 then phoneEnd() return end
-        if now>=q.check then
-            q.check=now+5
-            local ok=alive(q.h) and read("MOBILE::_GET_MOBILE_PHONE_STATE_FOR_PED","h->i32",q.h)==28
-                and read("PED::IS_PED_RUNNING_MOBILE_PHONE_TASK","h,b->b",q.h,false)==true
-            log("audience film task active="..tostring(ok))
-            if not ok then phoneEnd() end
-        end
     end
     function mine.setAudience(crowd,police,stars)
         if crowd~=CROWD_REACTIONS or police~=POLICE_WARNINGS or stars~=POLICE_ESCALATION then
@@ -1318,28 +1398,50 @@ do
     local function releaseGesture()
         local v=verify
         verify=nil
-        if v then read("STREAMING::REMOVE_ANIM_DICT","u32->",v.dict) end
+        if v and v.dict then read("STREAMING::REMOVE_ANIM_DICT","u32->",v.dict) end
     end
     local function checkReaction()
         local v=verify
-        if now>=v.untilAt then releaseGesture() return end
-        if v.done or now<v.at then return end
-        if not alive(v.h) or not valid(v.me) or read("ENTITY::GET_ENTITY_MODEL","h->u64",v.h)~=v.actor then
+        if now>=v.untilAt then
+            if not v.done then crowd.note(v.r,v.label.." window expired, end unknown") end
             releaseGesture() return
         end
-        local playing=read("ENTITY::IS_ENTITY_PLAYING_ANIM","h,u32,u32,i32->b",v.h,v.dict,v.clip,1)
-        if playing~=true and not v.retry then v.retry=true v.at=now+.31 return end
-        v.done=true
+        if v.done or now<v.at then return end
+        if not alive(v.h) or not valid(v.me) or read("ENTITY::GET_ENTITY_MODEL","h->u64",v.h)~=v.actor then
+            crowd.note(v.r,"actor lost") releaseGesture() return
+        end
+        local playing
+        if v.scenario then
+            playing=read("PED::IS_PED_USING_SCENARIO_HASH","h,u32->b",v.h,v.scenario)
+            if not v.started and playing~=true and now<v.deadline then v.at=now+.32 return end
+        else
+            playing=read("ENTITY::IS_ENTITY_PLAYING_ANIM","h,u32,u32,i32->b",v.h,v.dict,v.clip,1)
+        end
+        if not v.scenario and playing~=true and not v.started and not v.retry then v.retry=true v.at=now+.29 return end
         local facing=read("PED::IS_PED_FACING_PED","h,h,f32->b",v.h,v.me,55)
-        log("audience "..v.kind.." "..v.label.." facing="..tostring(facing).." playing="..tostring(playing))
-        if playing and facing and v.talk then speak(v.h,v.me,v.label) end
+        local label
+        if playing==true then
+            label=v.started and "continuing" or "started"
+            if not v.started and facing and v.talk then speak(v.h,v.me,v.label) end
+            v.started=true v.last=now
+        else
+            label=not v.started and "never observed" or (v.last>=v.expected-.48 and "ended near expected time" or "interrupted early")
+            v.done=true
+        end
+        v.at=now+.36
+        if v.r then
+            crowd.plot(v.h,v.r,v.label.." "..label)
+            crowd.note(v.r,v.label.." "..label.." facing="..tostring(facing).." screen="..tostring(crowd.visible(v.h)))
+        end
     end
     local function finish()
+        if job and job.person and not job.chosen then job.person.cool=now+2 end
+        if job and job.noticed then log("audience "..job.kind.." ended before gesture: "..job.label) end
         if job and job.police then witnessUntil=0 end
         if job and not job.chosen and job.i>0 and now>=waitUntil and CROWD_REACTIONS then
             log(string.format("audience %s checked=%d protected=%d moving=%d facingAway=%d range=%d blocked=%d other=%d",
                 job.kind,job.i,job.protected,job.moving,job.turned,job.range,job.blocked,
-                job.i-job.protected-job.moving-job.turned-job.range-job.blocked)..
+                job.i-job.protected-job.scenario-job.moving-job.turned-job.range-job.blocked).." scenario="..job.scenario.." fanPool="..(job.fans and #job.fans or 0).." free="..(job.freeCount or 0).." voiceOnly="..(job.voiceCount or 0).." phoneBusy="..(job.phoneBusy or 0)..
                 (job.nearest and string.format(" nearestBeyond=%.1fm",math.sqrt(job.nearest)) or ""))
         end
         if job and job.dict then read("STREAMING::REMOVE_ANIM_DICT","u32->",job.dict) end
@@ -1347,18 +1449,21 @@ do
     end
     function mine.resetAudience()
         finish()
-        phoneEnd()
+        table.clear(crowd.fans) table.clear(crowd.booked) crowd.nextGather=0
+        table.clear(crowd.pending) table.clear(crowd.people) table.clear(crowd.plots)
+        crowd.count=0 crowd.car=nil crowd.request=nil
         mine.popSource,mine.popUntil=nil,nil
         onset,action,heading,spin,last,noise=nil,nil,nil,0,-100,0
         releaseGesture()
         launchScan,launchPass,witnessUntil=-100,0,0
         priorTap,held,mine.popUntil=-100,false,nil
         heardAt,heardCar,heardKind=-100,nil,nil
+        ear.car,ear.speed,ear.count,ear.burstAt=nil,nil,0,-10
         lastRpm,lastAt,lastCar=0,-100,nil
         nextSample,sampleAt,warning=0,-100,nil
     end
     if vise.on_unload then
-        vise.on_unload(function(why) if why~="shutdown" then finish() phoneEnd() releaseGesture() end end)
+        vise.on_unload(function(why) if why~="shutdown" then finish() releaseGesture() end end)
     end
     local function safe(car)
         if not buffer or not vise.memory or not vise.memory.read or myCar()~=car then return end
@@ -1372,6 +1477,13 @@ do
             or read("VEHICLE::GET_IS_VEHICLE_ENGINE_RUNNING","h->b",car)~=true then return end
         return me
     end
+    -- A short negative cache only changes order. Always revalidate the current handle.
+    local busyUntil,busyCount={},0
+    local function defer(h)
+        if busyCount>=48 then table.clear(busyUntil) busyCount=0 end
+        if not busyUntil[h] then busyCount+=1 end
+        busyUntil[h]=now+3
+    end
     local function nearby(me,kind)
         local out=buffer.create(1024)
         if not pcall(native.call,"PED::GET_PED_NEARBY_PEDS","h,buf,i32->",me,out,-1) then return end
@@ -1380,17 +1492,25 @@ do
         local head=vise.memory.read(addr,40)
         if not head or buffer.len(head)<40 or buffer.readu32(head,16)~=16 then return end
         local total=math.min(32,buffer.readu32(head,8))
-        local n=math.min(12,total)
+        local n=math.min((kind=="launch" or kind=="antilag" or kind=="burnout") and 16 or 12,total)
         if n==0 then return end
         if firstPed>=total then firstPed=0 end
         n=math.min(n,total-firstPed)
         local list=vise.memory.read(addr+40+16*firstPed,16*n)
         firstPed=(firstPed+n)%total
         if not list or buffer.len(list)<n*16 then return end
-        return {items=list,n=n,i=0,untilAt=now+1.1,kind=kind,protected=0,moving=0,range=0,blocked=0,turned=0,
+        local order=table.create(n)
+        local headAt,tailAt=1,n
+        for i=0,n-1 do
+            local h=buffer.readstring(list,i*16,16)
+            if now<(busyUntil[h] or 0) then order[tailAt]=h tailAt-=1
+            else order[headAt]=h headAt+=1 end
+        end
+        return {items=order,n=n,i=0,untilAt=now+math.max(1.65,n*.09+.48),kind=kind,protected=0,scenario=0,moving=0,range=0,blocked=0,turned=0,
             partner=read("PLAYER::_GET_PARTNER_PED","->h")}
     end
-    local function eligible(h,me,car,officer,canHear)
+    local function eligible(h,me,car,officer,canHear,context)
+        local job=context or job
         if job and not officer then job.reason="protected" end
         if h==me or not alive(h) or read("PED::IS_PED_HUMAN","h->b",h)~=true
             or read("PED::IS_PED_A_PLAYER","h->b",h)~=false
@@ -1398,8 +1518,17 @@ do
             or read("ENTITY::_ENTITY_IS_IN_ANY_SCRIPTED_SCENE","h->b",h)~=false
             or read("PED::IS_PED_ON_FOOT","h->b",h)~=true
             or (not officer and job and h==job.partner)
-            or read("PED::IS_PED_USING_ANY_SCENARIO","h,b->b",h,false)~=false
-            or read("PED::IS_PED_DEAD_OR_DYING","h,b->b",h,true)~=false
+            then return end
+        if job and not officer then job.reason="scenario" end
+        local occupied=read("PED::IS_PED_USING_ANY_SCENARIO","h,b->b",h,false)
+        if job then job.occupied=occupied end
+        if occupied~=false then
+            -- Never interrupt a scenario. Allow only ambient speech from a stationary witness.
+            if occupied~=true or officer or not canHear or (not job.director and not context and (now<nextSpeechTry or now-lastSpeech<15)) then return end
+            defer(h)
+        end
+        if job and not officer then job.reason="protected" end
+        if read("PED::IS_PED_DEAD_OR_DYING","h,b->b",h,true)~=false
             or read("PED::IS_PED_FLEEING","h->b",h)~=false
             or read("PED::IS_PED_RAGDOLL","h->b",h)~=false
             or read("PED::IS_PED_IN_COMBAT","h,h->b",h,me)~=false
@@ -1408,16 +1537,21 @@ do
             or (not officer and read("WEAPON::IS_PED_ARMED","h,i32->b",h,7)~=false) then return end
         if job and not officer then job.reason="moving" end
         local still=read("TASK::IS_PED_STILL","h->b",h)
-        local voiceOnly=false
+        local voiceOnly=occupied==true
+        local stroll=false
         if officer then
             if still~=true then return end
         else
             local pace=read("ENTITY::GET_ENTITY_SPEED","h->f32",h)
             if not (pace and pace>=0) then return end
-            if still~=true or pace>=.12 then
-                -- No animation, phone, walk or turn tasks for passers-by.
+            if job and (job.noticed or context) then job.pace,job.still=pace,still end
+            local limit=still==true and (job.noticed or occupied or job.director or context) and .30 or .12
+            if occupied and (still~=true or pace>=limit) then return end
+            if still~=true or pace>=limit then
+                -- Ordinary walkers may notice a stopped car. Never animate them in motion.
                 if not canHear or still~=false or pace>1.9 or read("TASK::IS_PED_WALKING","h->b",h)~=true then return end
                 voiceOnly=true
+                stroll=not occupied and pace<=1.85
             end
         end
         if job and not officer then job.reason="range" end
@@ -1426,13 +1560,23 @@ do
         if type(a)~="number" or type(x)~="number" or type(b)~="number" or type(y)~="number"
            or type(z)~="number" or type(c)~="number" or math.abs(c-z)>2.5 then return end
         local d=(a-x)^2+(b-y)^2
-        if not (d>16 and d<=(officer and 324 or crowdReach^2)) then
-            if not officer and d>crowdReach^2 then job.nearest=math.min(job.nearest or d,d) end
+        -- Close bystanders may speak, but never give them a movement task.
+        if not officer and canHear and d>4 and d<=12.25 then voiceOnly=true end
+        if not (d>(voiceOnly and 4 or (officer and 16 or 12.25)) and d<=(officer and 324 or job.reach^2)) then
+            if not officer and d>job.reach^2 then job.nearest=math.min(job.nearest or d,d) end
             return
         end
         if job and not officer then job.reason="blocked" end
-        if read("ENTITY::HAS_ENTITY_CLEAR_LOS_TO_ENTITY","h,h,b,b->b",h,car,false,true)~=true then return end
-        return x,y,z,d,a,b,c,voiceOnly
+        if read("ENTITY::HAS_ENTITY_CLEAR_LOS_TO_ENTITY","h,h,b,b->b",h,car,false,true)~=true then
+            -- The driver may still be visible over a low obstruction. Require a
+            -- positive forward sight test, including on the final recheck.
+            if officer then return end
+            if d>400 or occupied or read("ENTITY::HAS_ENTITY_CLEAR_LOS_TO_ENTITY","h,h,b,b->b",h,me,false,true)~=true then
+                if not canHear or d>100 or read("ENTITY::HAS_ENTITY_CLEAR_LOS_TO_ENTITY","h,h,b,b->b",car,h,false,true)~=true then return end
+                voiceOnly,stroll=true,false job.reverse=true
+            end
+        end
+        return x,y,z,d,a,b,c,voiceOnly,stroll
     end
     local function play(h,me)
         local p=buffer.create(512)
@@ -1442,7 +1586,8 @@ do
         buffer.writei32(p,40,job.ms) buffer.writef32(p,80,.25)
         if pcall(native.call,"0xB818030E885E113A","h,buf->",h,p) then
             verify={at=now+.32,h=h,me=me,dict=job.dict,clip=job.clip,label=job.label,kind=job.kind,
-                untilAt=now+.4+job.ms*.001,talk=job.talk,actor=job.actor}
+                untilAt=now+.4+job.ms*.001,talk=job.talk,actor=job.actor,r=job.person,expected=now+job.ms*.001}
+            crowd.note(job.person,job.label.." requested")
             job.dict=nil
             log("audience "..job.kind.." requested "..job.label)
             return true
@@ -1469,14 +1614,101 @@ do
     end
     local function markWitness(h,seconds)
         slot=slot%12+1
-        recent[slot]={h=h,untilAt=now+seconds}
+        recent[slot]={h=h,untilAt=now+(job.person and (seconds==42 and 14 or 5) or seconds)}
         waitUntil=now+(job.launch and (mine.map=="Show" and 4.8 or 5.4) or job.strong and 5.5 or 8)
             +(slot*7+math.floor(now))%4
+        -- A voice uses its own 15 s cooldown. Leave room for a different spectator.
+        if seconds==32 then waitUntil=now+2.6 end
         job.chosen=true
+        if job.person then job.person.cool=now+(seconds==42 and 14 or 5) waitUntil=now+(seconds==42 and 3.6 or 2.8) end
         if job.launch then heardCar=nil end
     end
+    -- Reject turning spectators independently of heading units and the wrap boundary.
+    local function spectatorDirection(fx,fy,dx,dy,approach)
+        if type(fx)~="number" or type(fy)~="number" then return end
+        local n=fx*fx+fy*fy
+        if not (n>.25 and n<1.1) then return end
+        local r=1/math.sqrt(n)
+        fx,fy=fx*r,fy*r
+        local dot=fx*dx+fy*dy
+        if dot>0 and dot*dot >= (approach and .94147 or .32898)*(dx*dx+dy*dy) then return fx,fy end
+    end
+    local function settledActor(j,a,b,fx,fy)
+        return (a-j.ax)^2+(b-j.ay)^2<=.0064 and fx*j.fx+fy*j.fy>=.990268
+    end
+    local function watching(h,x,y,a,b)
+        local fx,fy=read("ENTITY::GET_ENTITY_FORWARD_VECTOR","h->v3",h)
+        return spectatorDirection(fx,fy,x-a,y-b,false)~=nil
+    end
+    -- Only a forward or side view can qualify. Never force a U-turn.
+    local function sideAngle(fx,fy,dx,dy)
+        if type(fx)~="number" or type(fy)~="number" then return end
+        local n=fx*fx+fy*fy
+        if not (n>.25 and n<1.1) then return end
+        local r=1/math.sqrt(n)
+        local dot=(fx*dx+fy*dy)*r
+        local d=dx*dx+dy*dy
+        if d>=16 and d<=576 and dot>=0 and dot*dot<.32898*d then return fx*r,fy*r end
+    end
+    local function nextSpectator()
+        if job.person or job.i>=job.n or job.chosen or job.retryActor or job.speed>2 then finish() return end
+        if job.dict then read("STREAMING::REMOVE_ANIM_DICT","u32->",job.dict) end
+        job.retryActor=true job.turn=nil
+        job.target,job.dict,job.step,job.film,job.settled,job.actor=nil,nil,nil,nil,nil,nil
+        job.untilAt=now+.18+.09*(job.n-job.i)
+    end
+    local function prepare(h,me,d,a,b,c,z)
+        local nextSlot=slot%12+1
+        local attitude=job.person and job.person.trait or 50
+        local pick=(math.floor(now*173)+nextSlot*41+attitude)%100
+        local moving=job.sliding
+        -- Keep personality independent of the phone/cheer choice even on sustained pops.
+        local annoyed=(attitude<14 and noise>=2) or (noise>=5 and attitude<26)
+        local stationary=not moving and job.speed<.35 and job.kind~="burnout"
+        job.talk=(pick%3==1 or annoyed)
+        job.film=not annoyed and not moving and job.speed<.35 and pick<(job.strong and 65 or 42)
+        if job.test then
+            job.film=job.test=="film" annoyed=job.test=="disapproval" job.talk=false pick=42
+        end
+        job.target=h
+        job.actor=read("ENTITY::GET_ENTITY_MODEL","h->u64",h)
+        if annoyed then
+            job.dict,job.clip,job.ms,job.label=0x1FAB9236,0xCC09DBB8,2200,"disapproval"
+        elseif pick>=83 and job.strong then
+            job.dict,job.clip,job.ms,job.label=0x0E825C28,0x45B526D4,2100,"jump"
+        else
+            job.dict,job.clip,job.ms,job.label=nil,nil,3800,"cheer"
+        end
+        job.ms+=((nextSlot*17+pick)%5-2)*85
+        local slow=not job.test and not job.noticed and stationary and not job.strong and not annoyed and not job.film and not job.launch and pick%3==0
+            and d>49 and d<144 and math.abs(c-z)<.9 and read("TASK::IS_PED_STILL","h->b",h)==true
+        if slow and read("PED::IS_PED_FACING_PED","h,h,f32->b",h,me,14)==true then
+            -- Delay until both ends are settled, never chain a walk to a phone or gesture.
+            job.dict,job.label,job.step=nil,"approach",true
+            job.start,job.untilAt=now+.32,now+.85
+            return
+        end
+        if job.person then
+            crowd.note(job.person,"preparing "..(job.film and "film" or job.label))
+            crowd.plot(h,job.person,"* "..(job.film and "film" or job.label))
+        end
+        if job.noticed then
+            log("audience "..job.kind.." selected "..(job.film and "phone" or job.label))
+        end
+        if job.film or job.label=="cheer" then
+            job.dict,job.label=nil,job.film and "film" or "cheer"
+            job.start,job.untilAt=now+(job.noticed and .09 or .16),now+(job.noticed and .34 or .85)
+            return
+        end
+        if read("STREAMING::DOES_ANIM_DICT_EXIST","u32->b",job.dict)~=true then
+            log("audience missing dictionary "..job.label) job.dict=nil nextSpectator() return
+        end
+        read("STREAMING::REQUEST_ANIM_DICT","u32->",job.dict)
+        job.start=now+(job.noticed and .09 or .16)
+        job.untilAt=job.start+(job.noticed and .25 or .75)
+    end
     local function choose(h,me,car,voicePass)
-        if h==me or not alive(h) then return end
+        if h==me or crowd.booked[h] or not alive(h) then return end
         local cop=read("PED::_IS_PED_A_COP","h->b",h)
         if cop==nil then return end
         if cop then
@@ -1487,16 +1719,48 @@ do
             end
             return
         end
-        if job.officerOnly or job.chosen or not CROWD_REACTIONS or now<waitUntil then return end
-        for _,r in recent do if r.h==h and now<r.untilAt then return end end
-        local x,y,z,d,a,b,c,walking=eligible(h,me,car,false,job.launch or job.kind=="pop" or job.kind=="burnout")
-        if not x then job[job.reason]+=1 return end
+        if job.officerOnly or job.chosen or not CROWD_REACTIONS or (now<waitUntil and not job.test) then return end
+        if not job.test then for _,r in recent do if r.h==h and now<r.untilAt then return end end end
+        local mayNotice=job.test or audible(job) or (job.kind=="rev" and job.speed<.35)
+        local x,y,z,d,a,b,c,walking,stroll=eligible(h,me,car,false,mayNotice)
+        if not x then
+            if job.reason=="scenario" or job.reason=="protected" then defer(h) end
+            if not voicePass then job[job.reason]+=1 end return
+        end
         local busy=read("MOBILE::_IS_PED_MOBILE_PHONE_ACTIVE","h->b",h)
-        if busy~=false or read("PED::IS_PED_RUNNING_MOBILE_PHONE_TASK","h,b->b",h,false)~=false then return end
-        local facing=read("PED::IS_PED_FACING_PED","h,h,f32->b",h,me,58)
+        if busy~=false or read("PED::IS_PED_RUNNING_MOBILE_PHONE_TASK","h,b->b",h,false)~=false then job.phoneBusy=(job.phoneBusy or 0)+1 return end
+        if not voicePass then
+            if walking then job.voiceCount=(job.voiceCount or 0)+1
+            else job.freeCount=(job.freeCount or 0)+1 end
+        end
+        local facing=not walking and not voicePass and job.speed<=2 and watching(h,x,y,a,b)
+        if job.speed>2 and not voicePass then
+            -- The car will be gone by the end of a full page. No animation on a passing target.
+            if audible(job) and now-lastSpeech>=15 and speak(h,me,job.kind) then markWitness(h,32) end
+            return
+        end
+        if not voicePass and not facing and (not walking or stroll)
+            and job.speed<.35 and not job.sliding and mayNotice and d>=16 and d<=576
+            and (not job.turnCandidate or (job.walker and not walking) or
+                (stroll and job.walker and d<job.turnDist)) then
+            local fx,fy=read("ENTITY::GET_ENTITY_FORWARD_VECTOR","h->v3",h)
+            local rawX,rawY=fx,fy
+            fx,fy=sideAngle(fx,fy,x-a,y-b)
+            if stroll and d>=25 and d<=(job.strong and 576 or 324) then
+                if not fx then fx,fy=spectatorDirection(rawX,rawY,x-a,y-b,false) end
+                if fx and read("PATH::IS_POINT_ON_ROAD","v3->b",a,b,c)~=false then fx=nil end
+            elseif stroll then fx=nil end
+            if fx then
+                job.turnCandidate,job.turnDist=h,d
+                job.walker=stroll
+                job.turnAt=now
+                job.turnModel=read("ENTITY::GET_ENTITY_MODEL","h->u64",h)
+                job.turnX,job.turnY,job.turnFX,job.turnFY=a,b,fx,fy
+            end
+        end
         if voicePass or walking or facing~=true then
-            if walking then job.moving+=1 elseif facing~=true then job.turned+=1 end
-            if (job.launch or job.kind=="pop" or job.kind=="burnout") and d<=crowdReach^2 and now-lastSpeech>=15 then
+            if not voicePass and not walking and facing~=true then job.turned+=1 end
+            if (audible(job)) and d<=job.reach^2 and now-lastSpeech>=15 then
                 if voicePass then
                     if read("ENTITY::GET_ENTITY_MODEL","h->u64",h)==job.witnessModel and job.witnessModel
                         and speak(h,me,job.kind) then markWitness(h,32) end
@@ -1507,55 +1771,19 @@ do
             end
             return
         end
-        local nextSlot=slot%12+1
-        local attitude=((string.byte(h,1) or 0)*31+(string.byte(h,3) or 0)*7+(string.byte(h,9) or 0))%100
-        local pick=(math.floor(now*173)+nextSlot*41+attitude)%100
-        local moving=job.sliding
-        local annoyed=(attitude<14 and noise>=2) or (noise>=4 and pick<32) or (noise>=5 and attitude<42)
-        local stationary=not moving and job.speed<.35 and job.kind~="burnout"
-        job.talk=(pick%3==1 or annoyed)
-        -- Phones are for settled spectators. Walking and filming are exclusive.
-        job.film=not annoyed and not phoneLease and not moving and pick<(mine.standout and 42 or 26)
-            and read("TASK::IS_PED_STILL","h->b",h)==true
-            and read("MOBILE::_GET_MOBILE_PHONE_STATE_FOR_PED","h->i32",h)==-1
-            and read("MOBILE::_CAN_PED_ENTER_MOBILE_PHONE_STATE","h,i32,b->b",h,28,false)==true
-        job.target=h
-        job.actor=read("ENTITY::GET_ENTITY_MODEL","h->u64",h)
-        if annoyed then
-            job.dict,job.clip,job.ms,job.label=0x1FAB9236,0xCC09DBB8,2200,"disapproval"
-        elseif pick>=83 and job.strong then
-            job.dict,job.clip,job.ms,job.label=0x0E825C28,0x45B526D4,2100,"jump"
-        else
-            job.dict,job.clip,job.ms,job.label=0x8D371CC9,pick%2==1 and 0xCF0AD4DD or 0x3CC8AF2F,1650,"cheer"
-        end
-        job.ms+=((nextSlot*17+pick)%5-2)*85
-        local slow=stationary and not annoyed and not job.film and not job.launch and pick%3==0
-            and d>49 and d<144 and math.abs(c-z)<.9 and read("TASK::IS_PED_STILL","h->b",h)==true
-        if slow and read("PED::IS_PED_FACING_PED","h,h,f32->b",h,me,14)==true then
-            -- Delay until both ends are settled, never chain a walk to a phone or gesture.
-            job.dict,job.label,job.step=nil,"approach",true
-            job.start,job.untilAt=now+.32,now+.85
-            return
-        end
-        if job.film then
-            job.dict,job.label=nil,"phone"
-            job.start,job.untilAt=now+.16,now+.85
-            return
-        end
-        if read("STREAMING::DOES_ANIM_DICT_EXIST","u32->b",job.dict)~=true then
-            log("audience missing dictionary "..job.label) job.dict=nil finish() return
-        end
-        read("STREAMING::REQUEST_ANIM_DICT","u32->",job.dict)
-        job.start=now+.16
-        job.untilAt=job.start+.75
+        prepare(h,me,d,a,b,c,z)
     end
-    local function classify(car,speed)
+    local function classify(car,speed,pull)
         local burning=speed<11 and read("VEHICLE::IS_VEHICLE_IN_BURNOUT","h->b",car)==true
         if burning then
             -- A spinning burnout may develop into a donut below.
             if speed<2 then heading,spin=nil,0 return "burnout" end
         elseif speed<=2 then heading,spin=nil,0 return "rev" end
         local vx,vy,vz=read("ENTITY::GET_ENTITY_SPEED_VECTOR","h,b->v3",car,true)
+        if pull and not burning and type(vx)=="number" and type(vy)=="number" and type(vz)=="number"
+            and vy>.88*speed and vy<1.12*speed and math.abs(vx)<.24*speed and math.abs(vz)<3 then
+            heading,spin=nil,0 return "pull"
+        end
         if type(vx)~="number" or type(vy)~="number" or type(vz)~="number" or not
             (math.abs(vz)<2.8 and math.abs(vx)>math.max(1.85,.33*speed) and vy>-.5 and
              vx*vx+vy*vy<1.45*speed*speed and vx*vx+vy*vy>.60*speed*speed) then
@@ -1580,27 +1808,48 @@ do
         if not mine.localDriver then warning,witnessUntil=nil,0 end
         if warning and (now-warning.at>18 or now-last>4 or car~=warning.car) then warning=nil end
         -- A real player pop can land after the pedal comes up. Consume it once.
-        local popped=mine.popUntil and now<=mine.popUntil and speed>=0 and speed<4
+        local popped=mine.popUntil and now<=mine.popUntil and speed>=0 and speed<36 and mine.popMix>0
         local source=mine.popSource
         mine.popUntil,mine.popSource=nil,nil
         -- A short civilian memory only. Never count this as a second police beat.
-        if popped and CROWD_REACTIONS and mine.popMix>0 and speed<=2 then
-            if source=="launch" or heardCar~=car or heardKind~="launch" or now-heardAt>2.45 then
+        if popped and CROWD_REACTIONS then
+            ear.count=now-ear.burstAt<1.2 and math.min(3,ear.count+1) or 1
+            ear.burstAt=now
+            if source=="launch" or source=="antilag" or heardCar~=car or (heardKind~="launch" and heardKind~="antilag") or now-heardAt>2.45 then
                 heardAt,heardCar,heardKind=now,car,source or "pop"
                 launchPass=0
             end
         end
-        if heardCar and (heardCar~=car or speed>2 or mine.popMix<=0 or now-heardAt>(heardKind=="launch" and 2.45 or 1.05)) then heardCar=nil end
+        if heardCar and (heardCar~=car or mine.popMix<=0 or now-heardAt>(speed>2 and .45 or (heardKind=="launch" or heardKind=="antilag") and 2.45 or 1.05)) then heardCar=nil end
         local echo=heardCar==car and CROWD_REACTIONS
         local share=math.clamp((rpm-IDLE)/math.max(3000,mine.engine.red-IDLE),0,1)
         local blower=mine.supportedPipe and mine.pipeBoost==2 and mine.scEnabled and mine.scMix>0
             and speed<=2 and gas>.17 and rpm>1550 and share>.13
+        -- Keep brake evidence independent of the primary sound (often anti-lag).
+        local braced=false
+        if speed>=0 and speed<=2 and share>=.25 and rpm>1750 and mine.revEnabled and mine.revMix>0 then
+            local brake=drive.axis(car,drive.brake) or 0
+            local pedal=gas
+            if mine.localDriver and (brake<.35 or pedal<.38) then
+                local lt=read("PAD::GET_CONTROL_NORMAL","i32,u32->f32",0,0x6E1F639B)
+                local rt=read("PAD::GET_CONTROL_NORMAL","i32,u32->f32",0,0x5B9FD4E2)
+                if type(lt)=="number" and type(rt)=="number" and lt>=.35 and lt<=1.001 and rt>=.38 and rt<=1.001 then
+                    brake,pedal=lt,rt
+                end
+            end
+            braced=brake>=.35 and pedal>=.38
+        end
+        if braced and (ear.brakeCar~=car or now-(ear.brakeAt or -10)>2) then
+            log(string.format("audience braced rpm=%.0f speed=%.2f burst=%s",rpm,speed,tostring(source or heardKind)))
+            ear.brakeAt,ear.brakeCar=now,car
+        end
         local loud=gas>.48 and rpm>math.max(2450,mine.engine.red*.43)
         local regular=mine.revEnabled and mine.revMix>0 and (loud or (speed<=2 and gas>.21 and share>.20 and rpm>1750))
-        local feather=mine.revEnabled and mine.revMix>0 and speed<=1.25 and rpm>1600 and gas>.08
-            and lastCar==car and now-lastAt<.36 and rpm-lastRpm>330
+        local feather=mine.revEnabled and mine.revMix>0 and speed<=1.25 and rpm>1450 and gas>.08
+            and lastCar==car and now-lastAt<.36 and rpm-lastRpm>230
         lastRpm,lastAt,lastCar=rpm,now,car
-        local revving=speed>=0 and speed<22 and (regular or blower or feather)
+        local pull=accelerating(car,speed,gas,share) and mine.revEnabled and mine.revMix>0
+        local revving=speed>=0 and ((speed<22 and (regular or blower or feather or braced)) or pull)
         local impact=math.clamp(.45*share+.32*gas+.09*(mine.pipeLevel or 0)+
             (mine.standout and .08 or 0)+(blower and .13 or 0),0,1)
         local tap=revving and speed<=2 and not held
@@ -1613,19 +1862,27 @@ do
         end
         if now-sampleAt>.33 then heading,spin,onset,action=nil,0,nil,nil end
         sampleAt=now
-        local kind=classify(car,speed)
+        local kind=classify(car,speed,pull)
+        if not kind and (popped or echo) then kind="pop" end
         if not kind then onset,action=nil,nil return end
         if kind~=action then
             if not (kind=="donut" and action=="drift") then onset=now end
             action=kind
         end
-        local strong=popped or double or kind~="rev" or impact>=.64
-        local trigger=popped and (source or "pop") or (double or (feather and kind=="rev" and not blower)) and "blips" or
+        -- Use vehicle load even when the brake prevents wheelspin. No launch/audio writes.
+        local brakeRev=braced and kind=="rev" and (mine.engine.staged or 0)==0
+        local hard=kind=="rev" and regular and gas>=.5 and share>=.38
+        local strong=popped or double or braced or hard or kind~="rev" or (impact>=.64 and share>=.25)
+        local trigger=popped and (source or "pop") or brakeRev and "braced" or (double or (feather and kind=="rev" and not blower and not hard)) and "blips" or
             (kind=="rev" and blower and "supercharger") or kind
-        local dwell=kind~="rev" and .54 or strong and .15 or .27
+        if not popped and kind=="rev" and speed<=2 and gas>=.75 and mine.localDriver and not braced
+            and (mine.engine.staged or 0)==0 and read("PAD::IS_CONTROL_PRESSED","i32,u32->b",0,HANDBRAKE)==true then
+            trigger,strong="held",true
+        end
+        local dwell=kind=="pull" and .14 or kind~="rev" and .54 or strong and .15 or .27
         if not popped and not double and not echo and now>=witnessUntil and not (feather and kind=="rev") and now-onset<dwell then return end
         -- Keep officer escalation on the original loud sustained inputs only.
-        local policeBeat=(mine.stage~=nil or mine.standout) and (drivingPops or LAUNCH_POPS or limiterPops) and ((popped and speed<=2) or (loud and (double or now-onset>=(kind=="rev" and .38 or .54))))
+        local policeBeat=kind~="pull" and kind~="pop" and (mine.stage~=nil or mine.standout) and (drivingPops or LAUNCH_POPS or limiterPops) and ((popped and speed<=2) or (loud and (double or now-onset>=(kind=="rev" and .38 or .54))))
             and now-last>=2.1
         if policeBeat then
             noise=math.min(6,noise+1) last=now
@@ -1660,70 +1917,461 @@ do
             and LAUNCH_POPS and (mine.engine.staged or 0)>0 and now-onset<.34 and not policeBeat then
             return -- give a staged launch time to declare itself before a blower reaction
         end
-        local launchReport=report and trigger=="launch"
-        if launchReport and job and not job.target and not job.launch then
-            job.launch,job.strong,job.kind=true,true,"launch"
-            -- The scan already covers the full crowd radius.
+        local launchReport=report and (trigger=="launch" or trigger=="antilag")
+        local radius=reach(car,trigger,share,gas,now-onset)
+        if (hard or braced) and (trigger=="rev" or trigger=="supercharger") then
+            radius=math.max(radius,reach(car,"held",share,gas,now-onset))
+        end
+        -- Upgrade an in-flight soft scan rather than scheduling a second crowd.
+        if job and not job.target and not job.chosen and not job.launch and not job.test
+            and not job.officerOnly and speed<=2 and strong and not job.strong and not launchReport
+            and (job.kind=="blips" or job.kind=="rev" or job.kind=="supercharger") then
+            job.kind=trigger
+        end
+        if job and braced and not job.test and not job.target and not job.chosen then
+            job.braced=true
+            job.strong=true
+            job.reach=math.max(job.reach,reach(car,"braced",share,gas,now-onset))
+        end
+        if job and not job.target and not job.chosen and job.kind==trigger then
+            job.reach=math.max(job.reach,radius)
+            job.strong=job.strong or strong
+        end
+        if launchReport and job and not job.target and not job.chosen and not job.launch then
+            job.launch,job.strong,job.kind=true,true,trigger
+            job.reach,job.speed,job.officerOnly=radius,speed,false
             launchScan,launchPass=now,1
         end
         if job or (launchReport and now-launchScan<1.18) or (not launchReport and now<nextScan and not policeSearch)
             or ((not CROWD_REACTIONS or now<waitUntil) and not policeSearch) then return end
-        nextScan=now+((trigger=="blips" or report) and 1.85 or strong and 2.5 or 4)
+        nextScan=now+(report and 1.42 or trigger=="blips" and 1.65 or strong and 2.15 or 3)
         local me=safe(car)
         if not me then noise,last=0,-100 return end
         if launchReport then
             launchScan,launchPass=now,launchPass+1
             if launchPass>=2 then heardCar=nil end
         elseif report then heardCar=nil end
-        job=nearby(me,kind)
+        job=nearby(me,trigger)
         if policeSearch and not job then witnessUntil=0 end
         if job then
-            job.strong,job.speed,job.launch=strong,speed,trigger=="launch"
+            job.strong,job.speed,job.launch,job.reach=strong,speed,launchReport,radius
+            job.braced=braced
             job.sliding=kind=="drift" or kind=="donut"
-            job.kind=(report or kind=="rev") and trigger or kind
+            job.kind=trigger
             job.police=policeSearch
             job.officerOnly=policeSearch and not (popped or revving or echo)
-            if policeSearch then witnessUntil=math.min(witnessUntil,job.untilAt) end
-            log("audience scan "..trigger.." candidates="..job.n)
+            if policeSearch then witnessUntil=math.min(witnessUntil,now+1.1) end
+            log(string.format("audience scan %s candidates=%d reach=%.1fm speed=%.1f",trigger,job.n,radius,speed))
         end
     end
+    -- Bound the observations for each task. No repeated turn requests.
+    -- VI 1.0.2.1 native script func_00A9F1. Finite gaze at the driver,
+    -- independent of locomotion. No indefinite look or ambient task clear.
+    function crowd.look(h,me,ms)
+        if type(me)~="string" or #me~=16 then return false end
+        local p=buffer.create(128)
+        buffer.writestring(p,16,me)
+        buffer.writei32(p,32,21030) buffer.writei32(p,36,32) buffer.writei32(p,44,ms)
+        for i,n in {2,0,1,1,0,3,2,2,3,0,0,3,2,3,3} do buffer.writei32(p,44+i*4,n) end
+        return pcall(native.call,"IK::_INVERSE_KINEMATICS_REQUEST_LOOK_AT","h,buf->",h,p)
+    end
+    function crowd.step(car,speed)
+        local q=crowd.pending[1]
+        if not q or now<q.at then return end
+        table.remove(crowd.pending,1)
+        local h,r=q.h,q.r
+        if crowd.booked[h] or q.car~=car or now>q.expire or not alive(h) or read("ENTITY::GET_ENTITY_MODEL","h->u64",h)~=r.actor then return end
+        local me=safe(car)
+        if not me then return end
+        local x,y,z,d,a,b,c=eligible(h,me,car,false,true,q)
+        if not x or q.reverse or d<9 or read("PATH::IS_POINT_ON_ROAD","v3->b",a,b,c)~=false then return end
+        if q.check then
+            local seen=read("TASK::_IS_PED_LOOKING_AT_COORD","h,v3,f32->b",h,x,y,z+.8,2.0)
+            crowd.note(r,"look probe="..tostring(seen))
+            crowd.plot(h,r,"look? "..tostring(seen))
+            if not q.test and q.activity~="phone" and (q.strong and r.trait%3==0 or not q.strong and seen==true and r.trait%6==0) and speed<.35 then
+                speak(h,me,r.trait<20 and "disapproval" or "surprise")
+            end
+            return
+        end
+        if speed>2 or now<r.cool or now<(r.lookCool or 0) or now<crowd.nextLook or (q.test and not crowd.visible(h)) then return end
+        local fx,fy=read("ENTITY::GET_ENTITY_FORWARD_VECTOR","h->v3",h)
+        if not fy or fx*(x-a)+fy*(y-b)<-.15*math.sqrt(d) then return end
+        local ms=math.floor(1150+math.min(3,r.heat)*380)
+        local ok=crowd.look(h,me,ms)
+        r.lookCool=now+2.2+(r.trait%4)*.36 crowd.nextLook=now+.36
+        crowd.note(r,string.format("%s %.1fm %s look request=%s %dms",q.activity,math.sqrt(d),crowd.visible(h) and "screen" or "off",tostring(ok),ms))
+        crowd.plot(h,r,"look "..q.activity)
+        if ok then
+            q.check=true q.at=now+.68 q.expire=now+ms*.001
+            table.insert(crowd.pending,q)
+        end
+    end
+    -- KZIOX street fan scheduling, bounded and independent of burst/gesture jobs.
+    function crowd.gather(car)
+        local list=job.fans
+        if not list or (not job.test and now<crowd.nextGather) then return end
+        table.sort(list,function(a,b)return a.score<b.score end)
+        local added=0
+        for _,v in list do
+            if added>=(job.test and 1 or 4) or #crowd.fans>=6 then break end
+            local r=v.r
+            local power=math.min(8,math.max(r.heat,noise))
+            -- Prefer one available Redline spectator after sustained noise. Other fans keep KZ odds.
+            local first=added==0 and job.strong and (job.launch or r.heat>=4)
+            local chance=math.clamp(.25+.12*power+(job.launch and .14 or job.strong and .07 or 0),.25,job.launch and .92 or .84)
+            if not crowd.booked[v.h] and (job.test or first or ((job.strong or r.heat>=1.9) and math.random()<chance)) then
+                local roll=math.random()
+                v.kind=job.test or (roll<.75 and "film" or "cheer")
+                v.at=now+.15+.9*math.random()
+                v.expire=v.at+2.35
+                v.phase="turn"
+                r.cool=now+25 r.selected=true
+                crowd.booked[v.h]=true
+                table.insert(crowd.fans,v)
+                added+=1
+                crowd.note(r,"queued "..v.kind.." "..v.desc.." source="..job.kind..(job.braced and " +braced" or ""))
+                crowd.plot(v.h,r,"* "..v.kind)
+            end
+        end
+        if added>0 then crowd.nextGather=now+1.6 end
+        if job.test and added==0 then crowd.status="No available spectator" end
+    end
+    function crowd.advance(car,speed)
+        if now<crowd.nextFan then return end
+        for i,v in crowd.fans do
+            if now<v.at then continue end
+            crowd.nextFan=now+.04
+            local h,r=v.h,v.r
+            local function drop(reason)
+                crowd.note(r,v.kind.." "..reason)
+                crowd.booked[h]=nil table.remove(crowd.fans,i)
+                if not v.started then r.cool=now+3 end
+            end
+            if car~=v.car or not alive(h) or read("ENTITY::GET_ENTITY_MODEL","h->u64",h)~=r.actor then drop("actor lost") return end
+            if v.phase=="watch" then
+                local active=read("PED::IS_PED_USING_SCENARIO_HASH","h,u32->b",h,v.hash)
+                if active==true then
+                    if v.missed then
+                        crowd.note(r,v.kind.." probe recovered")
+                        v.missed=nil
+                    end
+                    if not v.started or not v.held then
+                        crowd.note(r,v.kind..(v.started and " continuing" or " started").." facing="..tostring(read("PED::IS_PED_FACING_PED","h,h,f32->b",h,v.me,55)).." visible="..tostring(crowd.visible(h)))
+                    end
+                    v.held=v.started v.started=true v.last=now
+                    crowd.plot(h,r,v.kind.." active")
+                elseif v.started then
+                    if not v.missed and now>=v.expected-.55 then drop("ended") return end
+                    -- Don't release ownership on one missing hash. Never restart a task.
+                    if not v.missed then v.missed=now v.unknown=active==nil v.at=now+.24 return end
+                    local phone=read("MOBILE::_IS_PED_MOBILE_PHONE_ACTIVE","h->b",h)
+                    local other=read("PED::IS_PED_USING_ANY_SCENARIO","h,b->b",h,true)
+                    local flee=read("PED::IS_PED_FLEEING","h->b",h)
+                    local pace=read("ENTITY::GET_ENTITY_SPEED","h->f32",h)
+                    local why=(v.unknown or active==nil) and "unreadable" or "interrupted"
+                    drop(string.format("%s after=%.2fs phone=%s scenario=%s fleeing=%s pace=%.2f carSpeed=%.2f visible=%s",
+                        why,v.missed-v.begin,tostring(phone),tostring(other),tostring(flee),pace or -1,speed,tostring(crowd.visible(h))))
+                    return
+                elseif now>=v.deadline then drop("not observed") return end
+                if now>v.expected+1.5 then drop("still active at last check") return end
+                v.at=now+.45 return
+            end
+            if speed>=2 or now>v.expire or (v.test and crowd.modes[crowd.mode]~=v.test) then drop("cancelled") return end
+            local me=safe(car)
+            if not me then drop("unsafe") return end
+            v.reverse=false
+            local x,y,z,d,a,b,c,voice,walk=eligible(h,me,car,false,true,v)
+            -- A turning walker can be neither walking nor still. Wait without issuing another task.
+            if not x and v.reason=="moving" and v.occupied==false
+                and (v.waits or 0)<5 and v.pace and v.pace<=1.9 then
+                v.waits=(v.waits or 0)+1
+                if not v.grace then crowd.note(r,v.kind.." awaiting stop") end
+                v.grace=true v.ax=nil v.at=now+.14 return
+            end
+            -- Recheck a passing obstruction without ever animating through it.
+            local obscured=(not x and v.reason=="blocked") or (x and (v.reverse or not crowd.visible(h)))
+            if obscured and v.occupied==false and (v.sightWaits or 0)<3 then
+                v.sightWaits=(v.sightWaits or 0)+1
+                v.ax=nil v.at=now+.15 return
+            end
+            if not x or obscured then drop("lost eligibility "..(obscured and "sight" or tostring(v.reason))) return end
+            if v.occupied or read("PED::IS_PED_USING_ANY_SCENARIO","h,b->b",h,true)~=false then drop("busy scenario") return end
+            if d<=6.25 or d>=400 then drop("outside safe range") return end
+            if read("PATH::IS_POINT_ON_ROAD","v3->b",a,b,c)~=false then drop("road") return end
+            if read("MOBILE::_IS_PED_MOBILE_PHONE_ACTIVE","h->b",h)~=false
+                or read("PED::IS_PED_RUNNING_MOBILE_PHONE_TASK","h,b->b",h,false)~=false then drop("busy phone") return end
+            local fx,fy=read("ENTITY::GET_ENTITY_FORWARD_VECTOR","h->v3",h)
+            if not fy or fx*(x-a)+fy*(y-b)<0 then drop("behind") return end
+            if v.phase=="turn" then
+                if walk or not watching(h,x,y,a,b) then
+                    if not pcall(native.call,"TASK::TASK_TURN_PED_TO_FACE_ENTITY","h,h,i32,f32,f32,f32->",h,car,1100,0,0,0) then drop("turn unavailable") return end
+                end
+                v.phase="settle" v.at=now+.84 v.due=now+1.1 v.expire=now+2.35
+                crowd.note(r,v.kind.." orient") return
+            end
+            if walk or (v.pace or 99)>.12 or read("TASK::IS_PED_STILL","h->b",h)~=true or not watching(h,x,y,a,b)
+                or read("AUDIO::IS_ANY_SPEECH_PLAYING","h->b",h)~=false then
+                v.ax=nil v.at=now+.12 return
+            end
+            if not v.ax or not settledActor(v,a,b,fx,fy) or now-v.since>.4 then
+                v.ax,v.ay,v.fx,v.fy,v.since=a,b,fx,fy,now
+                v.at=math.max(v.due,now+.15) return
+            end
+            v.hash=v.kind=="film" and 0xF7356024 or 0x739EC644
+            local ms=math.floor(7000+5000*math.random())
+            if not pcall(native.call,"TASK::TASK_START_SCENARIO_IN_PLACE_HASH","h,u32,i32,b,u32,f32,b->",h,v.hash,ms,true,0,math.atan2(a-x,y-b),false) then drop("failed") return end
+            v.phase="watch" v.begin=now v.me=me v.at=now+.4 v.deadline=now+2 v.expected=now+ms*.001
+            crowd.note(r,v.kind.." requested "..ms.."ms")
+            return
+        end
+    end
+    function crowd.rank(h,me,car)
+        if h==me or not alive(h) or h==job.partner or crowd.booked[h] then return end
+        local actor=read("ENTITY::GET_ENTITY_MODEL","h->u64",h)
+        if type(actor)~="string" then return end
+        local r=crowd.person(h,actor)
+        if not job.test and now<r.cool then crowd.plot(h,r,"cooldown") return end
+        job.reverse=false
+        local x,y,z,d,a,b,c,voice,walk=eligible(h,me,car,false,true)
+        if not x or job.reverse then
+            local why=job.reverse and "no direct LOS" or job.reason
+            job[job.reverse and "blocked" or job.reason]+=1
+            r.cool=now+(why=="protected" and 3 or .75)
+            crowd.plot(h,r,why)
+            return
+        end
+        local on=crowd.visible(h)
+        local phone=read("MOBILE::_IS_PED_MOBILE_PHONE_ACTIVE","h->b",h)~=false or read("PED::IS_PED_RUNNING_MOBILE_PHONE_TASK","h,b->b",h,false)~=false
+        local activity=phone and "phone" or job.occupied and "scenario" or walk and "walk" or voice and "busy" or "free"
+        if phone then job.phoneBusy=(job.phoneBusy or 0)+1
+        elseif job.occupied then job.scenario+=1
+        elseif voice then job.voiceCount=(job.voiceCount or 0)+1
+        else job.freeCount=(job.freeCount or 0)+1 end
+        local dist=math.sqrt(d)
+        local fx,fy=read("ENTITY::GET_ENTITY_FORWARD_VECTOR","h->v3",h)
+        if not fy or not fx or fx*(x-a)+fy*(y-b)<-.15*dist then crowd.plot(h,r,"behind") return end
+        local facing=spectatorDirection(fx,fy,x-a,y-b,false)~=nil
+        local intensity=job.launch and 3 or job.strong and 2.35 or 1
+        if now-r.seen>1.05 then
+            r.heat=math.min(5,math.max(0,r.heat-(now-r.seen)*.105)+intensity)
+            r.seen=now
+        end
+        r.last=now r.selected=false
+        local stage=math.min(3,math.floor(r.heat+.35))
+        local desc=string.format("%.0fm %s %s L%d",dist,on and "vis" or "off",activity,stage)
+        crowd.plot(h,r,desc)
+        if job.test and not on then return end
+        if read("PATH::IS_POINT_ON_ROAD","v3->b",a,b,c)~=false then crowd.plot(h,r,"road") return end
+        local score=dist+(on and 0 or 60)+(facing and 0 or 3)+(walk and 4 or 0)-r.heat
+        if job.test then score=dist end
+        if job.test and (read("AUDIO::IS_ANY_SPEECH_PLAYING","h->b",h)~=false and job.test~="glance") then crowd.plot(h,r,"speaking") return end
+        local item={h=h,r=r,score=score,desc=desc,activity=activity,car=car,reach=job.reach,partner=job.partner,test=job.test,strong=job.strong,a=a,b=b}
+        if job.test~="glance" and job.test~="disapproval" and on and not phone and not job.occupied
+            and d>6.25 and d<400 and (not voice or walk or d<=12.25)
+            and fx*(x-a)+fy*(y-b)>=0 then
+            job.fans=job.fans or {}
+            table.insert(job.fans,item)
+        end
+        local full=not phone and not job.occupied and (not voice or walk and d>=25 and d<=(job.strong and 576 or 324))
+            and (facing or sideAngle(fx,fy,x-a,y-b)) and (not walk or job.speed<.35)
+            and (not job.sliding or facing and not walk) and not verify
+            and (job.test or r.heat>=1.38+r.trait*.007)
+        if job.test=="film" then full=full and facing and not walk end
+        if full and job.test~="glance" and on and (not job.best or score<job.best.score) then job.best=item end
+        if now>=(r.lookCool or 0) and (not job.test or job.test=="glance") and (on or r.trait%4==0) and (not job.test or now>=r.cool) then
+            local list=job.looks
+            if not list then list={} job.looks=list end
+            table.insert(list,item)
+        end
+    end
+    function crowd.commit(me,car,speed)
+        local pick=job.best
+        if job.test~="disapproval" then pick=nil end
+        job.best=nil
+        if speed>2 or job.chosen or job.officerOnly or (job.test and crowd.modes[crowd.mode]~=job.test) then return end
+        crowd.gather(car)
+        if job.test=="film" or job.test=="cheer" then
+            if not job.fans then crowd.status="No eligible visible "..job.test.." target" end
+            return
+        end
+        local count=0
+        if job.looks then
+            table.sort(job.looks,function(a,b)return a.score<b.score end)
+            for _,v in job.looks do
+                if count>=(job.test and 1 or job.strong and 2 or 1) or #crowd.pending>=3 then break end
+                if not crowd.booked[v.h] and v~=pick and not (pick and v.h==pick.h) and (not pick or v.score<60) then
+                    v.at=now+count*.53 v.expire=v.at+.55
+                    table.insert(crowd.pending,v) count+=1
+                    if pick and (v.a-pick.a)^2+(v.b-pick.b)^2<36 then v.r.heat=math.min(5,v.r.heat+.45) end
+                    if not pick then pick=v end
+                end
+            end
+            job.looks=nil
+        end
+        if not pick then
+            if job.test then crowd.status="No eligible visible "..job.test.." target" log("audience test "..crowd.status) end
+            return
+        end
+        local r,h=pick.r,pick.h
+        if not alive(h) or read("ENTITY::GET_ENTITY_MODEL","h->u64",h)~=r.actor or not crowd.visible(h) then return end
+        if table.find(crowd.pending,pick) then return end
+        r.selected=true job.person=r
+        crowd.note(r,"selected "..pick.desc.." "..job.kind)
+        crowd.plot(h,r,"* "..pick.desc)
+        choose(h,me,car)
+    end
+    local function observe(reason)
+        job.probes+=1
+        if job.probes>=5 or now-job.turnStarted>1.24 then
+            log(string.format("audience %s no steady pause: %s speed=%.2f still=%s",job.kind,reason,job.pace or -1,tostring(job.still)))
+            finish()
+            return
+        end
+        job.settled,job.sideAt=nil,nil
+        job.start=now+.16
+    end
     local function update(car,rpm,speed,gas)
-        if now>=nextSample then
+        if crowd.request then
+            if now>crowd.request then crowd.request=nil crowd.status="Test expired, stop safely and retry"
+            elseif speed<.35 and not job and not verify and now>=crowd.scan and safe(car) then
+                local test=crowd.modes[crowd.mode]
+                crowd.request=nil crowd.scan=now+5
+                job=nearby(safe(car),"launch")
+                if job then
+                    job.test,job.kind,job.speed,job.reach,job.strong,job.director=test,"test",speed,40,true,true
+                    job.launch=false
+                else crowd.status="No pedestrians nearby" end
+            end
+        end
+        if now>=nextSample and not (job and job.test) then
             nextSample=now+.15
             sample(car,rpm,speed,gas)
         end
         if not job or now<nextProbe then return end
         nextProbe=now+.05
-        if now>job.untilAt or speed>=22 then
+        if now>job.untilAt or speed>=36 or (speed>2 and job.target and job.speed<=2) then
             if job.target then log("audience timed out "..job.label) end
             finish() return
         end
+        if job.noticed and (speed>=.35 or job.noticeCar~=car or not CROWD_REACTIONS) then
+            log("audience "..job.kind.." follow-up canceled: car moved or disabled")
+            finish() return
+        end
+        if job.target and job.person and job.actor and (not alive(job.target) or read("ENTITY::GET_ENTITY_MODEL","h->u64",job.target)~=job.actor) then finish() return end
         if job.target and now<job.start then return end
-        if not job.target and job.i>=job.n and not job.witness then finish() return end
+        if speed>2 or not job.target then job.speed=speed end
+        if not job.target and job.i>=job.n and not job.witness and not job.turnCandidate and not job.director then finish() return end
         local me=safe(car)
         if not me then mine.resetAudience() return end
+        if job.test and (speed>=.35 or crowd.modes[crowd.mode]~=job.test) then finish() return end
         if not job.target and job.i>=job.n then
-            if speed<=2 and not verify and not job.chosen then choose(job.witness,me,car,true) end
+            if job.director then
+                job.director=nil
+                crowd.commit(me,car,speed)
+                if not job or job.target then return end
+            end
+            if job.turnCandidate and job.turnModel and speed<.35 and not verify and not job.chosen and (job.test or now>=waitUntil) then
+                job.target,job.actor,job.turn,job.label=job.turnCandidate,job.turnModel,true,"turn"
+                job.turnCandidate=nil
+                job.settled=true job.ax,job.ay,job.fx,job.fy=job.turnX,job.turnY,job.turnFX,job.turnFY
+                job.start,job.untilAt=now+.18,now+.75
+                return
+            end
+            if job.witness and speed<=2 and not verify and not job.chosen then choose(job.witness,me,car,true) end
             finish() return
         end
         if job.target then
             local h=job.target
             if job.dict and read("STREAMING::HAS_ANIM_DICT_LOADED","u32->b",job.dict)~=true then return end
-            local x,y,z,d,a,b,c=eligible(h,me,car,false)
+            local x,y,z,d,a,b,c,voice,stroll=eligible(h,me,car,false,job.turn and job.walker)
+            if not x and job.label=="settle" and job.reason=="moving" then observe("moving") return end
+            if voice and not (job.turn and job.walker and stroll) then x=nil end
             if x and job.actor and read("ENTITY::GET_ENTITY_MODEL","h->u64",h)==job.actor
                 and read("MOBILE::_IS_PED_MOBILE_PHONE_ACTIVE","h->b",h)==false
-                and read("PED::IS_PED_FACING_PED","h,h,f32->b",h,me,job.step and 14 or 55)==true
+                and (not job.step or read("PED::IS_PED_FACING_PED","h,h,f32->b",h,me,14)==true)
                 and read("PED::IS_PED_RUNNING_MOBILE_PHONE_TASK","h,b->b",h,false)==false
                 and read("AUDIO::IS_ANY_SPEECH_PLAYING","h->b",h)==false then
-                local yaw=read("ENTITY::GET_ENTITY_HEADING","h->f32",h)
-                if type(yaw)~="number" then finish() return end
+                local fx,fy=read("ENTITY::GET_ENTITY_FORWARD_VECTOR","h->v3",h)
+                if job.turn then
+                    local rawX,rawY=fx,fy
+                    fx,fy=sideAngle(fx,fy,x-a,y-b)
+                    if job.walker and not fx then fx,fy=spectatorDirection(rawX,rawY,x-a,y-b,false) end
+                    local stable=fx and settledActor(job,a,b,fx,fy)
+                    if job.walker then
+                        stable=fx and d>=25 and d<=(job.strong and 576 or 324) and now-job.turnAt<1.85
+                            and (a-job.ax)^2+(b-job.ay)^2<=(.18+1.90*(now-job.turnAt))^2
+                            and fx*job.fx+fy*job.fy>.94
+                            and read("PATH::IS_POINT_ON_ROAD","v3->b",a,b,c)==false
+                    end
+                    if stable and speed<.35 and job.speed<.35
+                        and not verify and (job.test or now>=waitUntil) and not job.chosen and CROWD_REACTIONS then
+                        -- A turn alone can leave a walker in locomotion. Ask for one
+                        -- finite sidewalk pause. Never clear tasks or pin the actor.
+                        local pause=job.walker and stroll
+                        local ok
+                        if pause then
+                            ok=pcall(native.call,"TASK::TASK_STAND_STILL","h,i32->",h,1550)
+                        else
+                            ok=pcall(native.call,"TASK::TASK_TURN_PED_TO_FACE_COORD","h,v3,i32->",h,x,y,z,1250)
+                        end
+                        if ok then
+                            markWitness(h,18)
+                            waitUntil=now+2.8
+                            job.pausing=pause
+                            job.turn,job.settled,job.noticed,job.noticeCar=nil,nil,true,car
+                            job.label,job.start,job.untilAt="settle",now+.44,now+1.65
+                            job.probes,job.turnStarted=0,now
+                            crowd.note(job.person,pause and "pause requested" or "turn requested") log("audience "..job.kind..(pause and " pause" or " turn").." requested walker="..tostring(job.walker))
+                            return
+                        end
+                    end
+                    finish() return
+                end
+                local rawX,rawY=fx,fy
+                fx,fy=spectatorDirection(fx,fy,x-a,y-b,job.step)
+                if job.label=="settle" then
+                    if read("PATH::IS_POINT_ON_ROAD","v3->b",a,b,c)~=false or verify then finish() return end
+                    if not fx and job.pausing then
+                        -- Turn a paused side-on spectator once, only after two stable samples.
+                        fx,fy=sideAngle(rawX,rawY,x-a,y-b)
+                        if not fx or now-job.turnStarted>1.15 then finish() return end
+                        if not job.sideAt then
+                            job.fx,job.fy,job.ax,job.ay=fx,fy,a,b
+                            job.sideAt,job.start=now,now+.18
+                            return
+                        end
+                        if now-job.sideAt>.31 or not settledActor(job,a,b,fx,fy) then finish() return end
+                        if not pcall(native.call,"TASK::TASK_TURN_PED_TO_FACE_COORD","h,v3,i32->",h,x,y,z,1250) then finish() return end
+                        job.pausing,job.settled,job.sideAt=nil,nil,nil
+                        job.start,job.untilAt,job.probes,job.turnStarted=now+.44,now+1.65,0,now
+                        log("audience "..job.kind.." paused, turn requested")
+                        return
+                    end
+                    if not fx then observe("facing away") return end
+                    if not job.settled then
+                        job.fx,job.fy,job.ax,job.ay=fx,fy,a,b
+                        job.settled,job.start,job.stillAt=true,now+.18,now
+                        return
+                    end
+                    if not settledActor(job,a,b,fx,fy) or now-job.stillAt>.31 then
+                        observe("position or heading") return
+                    end
+                    log(string.format("audience %s settled %.2fs",job.kind,now-job.turnStarted))
+                    prepare(h,me,d,a,b,c,z)
+                    return
+                end
+                if not fx then nextSpectator() return end
                 if not job.settled then
-                    job.yaw=yaw
-                    job.settled=true job.ax,job.ay=a,b job.start=now+(job.film and .15 or .08) return
+                    job.fx,job.fy=fx,fy
+                    job.settled=true job.ax,job.ay=a,b job.start=now+(job.film and .18 or .14) return
                 end
-                if (a-job.ax)^2+(b-job.ay)^2>.0256 or math.abs((yaw-job.yaw+180)%360-180)>14 then
-                    log("audience skipped moving or turning actor") finish() return
+                if not settledActor(job,a,b,fx,fy) then
+                    log("audience skipped moving or turning actor") nextSpectator() return
                 end
+                if job.person and (not crowd.visible(h) or read("PATH::IS_POINT_ON_ROAD","v3->b",a,b,c)~=false) then crowd.note(job.person,"lost view or unsafe") finish() return end
+                if job.noticed and (now-job.stillAt>.55 or
+                    read("PATH::IS_POINT_ON_ROAD","v3->b",a,b,c)~=false) then finish() return end
                 local accepted
                 if job.step then
                     local t=1.25/math.sqrt(d)
@@ -1733,12 +2381,13 @@ do
                         read("TASK::TASK_GO_TO_ENTITY","h,h,i32,f32,f32->",h,car,1000,math.sqrt(d)-1.1,1.0)
                         accepted=true log("audience "..job.kind.." short approach requested")
                     end
-                elseif job.film then
-                    accepted=film(h,me)
-                    if not accepted then log("audience phone skipped after recheck") end
+                elseif job.film or job.label=="cheer" then
+                    accepted=speed<.35 and fanScenario(h,me,x,y,a,b)
+                    if not accepted then crowd.note(job.person,"scenario skipped on final safety check") end
                 elseif not verify then accepted=play(h,me) end
-                if accepted then markWitness(h,42) end
-            else log("audience recheck skipped "..job.label) end
+                if accepted then markWitness(h,42) else nextSpectator() return end
+                job.noticed=nil
+            else log("audience recheck skipped "..job.label.." reason="..(x and "identity/phone/speech/heading" or job.reason)) nextSpectator() return end
             if job.chosen and job.police and now<witnessUntil and job.i<job.n then
                 -- Finish only the unvisited part of this page for an officer.
                 job.target,job.witness=nil,nil
@@ -1747,31 +2396,61 @@ do
             end
             finish() return
         end
-        local h=buffer.readstring(job.items,16*job.i,16)
+        local h=job.items[job.i+1]
         job.i+=1
-        choose(h,me,car)
+        if job.speed<=2 and not job.officerOnly and not job.chosen and CROWD_REACTIONS
+            and (job.test or now>=waitUntil) and (not job.police or read("PED::_IS_PED_A_COP","h->b",h)~=true) then
+            job.director=true
+            crowd.rank(h,me,car)
+        else choose(h,me,car) end
     end
-    function mine.audience(car,rpm,speed,gas,dt)
+    local function runAudience(car,rpm,speed,gas,dt)
+        crowd.controls()
+        if crowd.car and crowd.car~=car then mine.resetAudience() end
+        crowd.car=car
         if not mine.wantsAudience() or mine.away then
-            if job or verify or onset or phoneLease or warning then mine.resetAudience() end
+            if job or verify or onset or warning or ear.car or #crowd.fans>0 or #crowd.pending>0 then mine.resetAudience() end
             return
         end
-        if dt>=.055 and dt<=.11 and speed<22 and job and now<nextProbe then
+        if dt>=.055 and dt<=.16 and speed<36 and job and now<nextProbe then
             if job and now>job.untilAt then finish() end
             return
         end
-        if dt>.11 or speed>=22 then
-            if job or verify or onset or warning or heardCar or noise>0 then mine.resetAudience() end
+        if dt>.16 or speed>=36 then
+            if job or verify or #crowd.fans>0 or #crowd.pending>0 or onset or warning or heardCar or noise>0 or ear.car then mine.resetAudience() end
             return
         end
+        if #crowd.fans>0 then crowd.advance(car,speed) end
+        if #crowd.pending>0 then crowd.step(car,speed) end
         if verify then checkReaction() end
-        if not job and now<nextSample then return end
-        if not job and not onset and not mine.popUntil and not heardCar and now>=witnessUntil and not held and noise==0 and not heading and (speed>=22 or gas<=.08 or rpm<1250) then
+        if not job and not crowd.request and now<nextSample then return end
+        if not job and not crowd.request and not onset and not mine.popUntil and not heardCar and now>=witnessUntil and not held and noise==0 and not heading and (speed>=36 or (gas<=.08 and (speed>2 or not mine.localDriver or rpm<=1750)) or rpm<1250) then
             if speed<=1.25 then lastRpm,lastAt,lastCar=rpm,now,car end
             return
         end
         if not pcall(update,car,rpm,speed,gas) then
             mine.resetAudience() nextSample=now+90 log("audience paused after script error")
+        end
+    end
+    local timer=vise.time and vise.time.clock
+    local nextReport,total,peak,calls=0,0,0,0
+    function mine.audience(car,rpm,speed,gas,dt)
+        local measure=timer and (crowd.mode>0 or job or verify or #crowd.fans>0 or #crowd.pending>0)
+        local before=measure and timer()
+        if not pcall(runAudience,car,rpm,speed,gas,dt) then
+            mine.resetAudience()
+            crowd.mode=0
+            nextSample=now+90
+            log("audience director stopped after script error")
+            return
+        end
+        if before then
+            local ms=(timer()-before)*1000
+            calls+=1 total+=ms peak=math.max(peak,ms)
+            if now>=nextReport then
+                if calls>1 then log(string.format("audience t=%.2f sampled ticks=%d avg=%.3fms peak=%.3fms debug=%d",now,calls,total/calls,peak,crowd.mode)) end
+                nextReport=now+10 calls,total,peak=0,0,0
+            end
         end
     end
 end
@@ -1996,6 +2675,8 @@ function mine.thermalSetup(car,level,liveTurbo)
     if not p then return end
     -- Read fitted parts on the existing half-second check, never from the FX loop.
     local boost=forced[item(car,0xDA2AA669)] or forced[item(car,0xBA5DEDEE)] or (liveTurbo and 1 or p[3])
+    -- Use the active G82 turbo signal for heat and bystanders when the menu fitted a blower.
+    if liveTurbo and mine.model==EXHAUST_MODEL[0x8338A1AF] then boost=1 end
     local perf=item(car,0x3850B474)
     local trim=p[5][mine.exhaust] or (mine.stage and 3 or 0)
     local grade=perf==0xD5D5FE90 and 2 or perf==0x32303747 and 1 or 0
@@ -2046,8 +2727,10 @@ mine.resetHeat()
 function mine.noteBurst(car,kind,source)
     -- Only the player's accepted sound events. No traffic, FX echoes or second audio trigger.
     if not secondary and mine.masterMix>0 and mine.popMix>0 and
-        (source=="launch" or mine.popSource~="launch" or now>(mine.popUntil or 0)) then
-        mine.popUntil,mine.popSource=now+.45,source=="launch" and "launch" or "pop"
+        (source=="launch" or (mine.popSource~="launch" and mine.popSource~="antilag") or now>(mine.popUntil or 0)) then
+        local anti=(source=="lift" or source=="overrun" or source=="limiter")
+            and (kind=="l" or kind=="m" or (mine.supportedPipe and mine.pipeBoost==1 and kind=="d"))
+        mine.popUntil,mine.popSource=now+.45,source=="launch" and "launch" or anti and "antilag" or "pop"
     end
     if hot.car~=car or now<hot.nextHit then return end
     hot.nextHit=now+.25
@@ -2471,6 +3154,7 @@ mine.pilotByTip={
 }
 -- Blips use the rebuilt engine at any trim. Exhaust replies still require stageOf.
 mine.soloShift={
+    ["0X006FB8715D528CAE"]=true, -- vise-validate: model-hash buffalo6
     ["0XD15B07BA93B816BD"]=true, -- vise-validate: model-hash hermes
     ["0X2F81C06CC0A606B0"]=true, -- vise-validate: model-hash hustler
     ["0X4491DD0C59FF2889"]=true, -- vise-validate: model-hash sungrazer
@@ -2613,13 +3297,70 @@ for tip,tag in mine.pilotByTip do
     local model=EXHAUST_MODEL[tip]
     if model then mine.rebuilt[model]=tag end
 end
+mine.detail={
+    [0xCB0F8735]={[2]="fxc0q",[3]="fxc0q",[4]="fxc0q"},
+    [0xAFFE4D73]={[2]="fxc0q",[3]="fxc0q",[4]="fxc0q"},
+    [0xC7AA7903]={[2]="fxa4r",[3]="fxa4r"},
+    [0xCA817DD4]={[2]="fxa4r",[3]="fxa4r",[4]="fxa40"},
+    [0xFFF1EEF1]={[2]="fxa4r",[3]="fxa4r",[4]="fxa40"},
+    [0xE04C68F4]={[4]="fxb80"},
+    [0x2B8B99DA]={[4]="fxb80"},
+    [0xE3527878]={[2]="fxcvr",[3]="fxcvr",[4]="fxcv0"},
+    [0x5E9EEE0F]={[2]="fxcvr",[3]="fxcvr",[4]="fxcv0"},
+    [0xD91B1B50]={[2]="fxc0r",[3]="fxc0r"},
+    [0xCC6F1F58]={[2]="fxc0r",[3]="fxc0r"},
+    [0x8338A1AF]={[2]="fxb6i",[3]="fxb6i",[4]="fxb60"},
+    [0xB47B81B0]={[2]="fxb6i",[3]="fxb6i",[4]="fxb60"},
+    [0x47C0491F]={[4]="fxb80"},
+    [0x6C66158A]={[4]="fxb80"},
+    [0x36E47B47]={[2]="fxc0q",[3]="fxc0q",[4]="fxc8q"},
+    [0x357E30D2]={[2]="fxc0q",[3]="fxc0q",[4]="fxc8q"},
+    [0x1D447A70]={[2]="fxb0r",[3]="fxb0r"},
+    [0x15090429]={[2]="fxb0r",[3]="fxb0r"},
+    [0xA6D500E0]={[2]="fxb0r",[3]="fxb0r"},
+    [0xE6EB834C]={[2]="fxb0r",[3]="fxb0r"},
+    [0x755B506F]={[2]="fxc0r",[3]="fxc0r"},
+    [0xA205D912]={[2]="fxa40",[3]="fxa40",[4]="fxa40"},
+    [0xA385D9AE]={[2]="fxa40",[3]="fxa40",[4]="fxa40"},
+    [0x4E0CDD8D]={[2]="fxa40",[3]="fxa40"},
+    [0x88B0D6E8]={[2]="fxa40",[3]="fxa40"},
+    [0xFE26AD38]={[4]="fxc80"},
+    [0xED1E0D77]={[4]="fxc80"},
+    [0xE3014FE5]={[4]="fxc80"},
+    [0x87AD9847]={[4]="fxc80"},
+    [0x2D8AA6DA]={[2]="fxb0q",[3]="fxb0q",[4]="fxb8q"},
+    [0x32F73513]={[2]="fxb0q",[3]="fxb0q",[4]="fxb8q"},
+    [0x5D4A0421]={[2]="fxc0r",[3]="fxc0r"},
+    [0x2D0DAF2D]={[2]="fxc0r",[3]="fxc0r"},
+    [0xB613C3D8]={[2]="fxbf0",[3]="fxbf0",[4]="fxbf0"},
+    [0x50E6F638]={[2]="fxbf0",[3]="fxbf0",[4]="fxbf0"},
+}
+function mine.detailKey(model,tip,stage)
+    local row=mine.detail[tip]
+    if row and EXHAUST_MODEL[tip]==model then return row[stage] end
+    return nil
+end
 function mine.pilotFile(model,tip,kind,cause,stage,v,inside)
+    if model==EXHAUST_MODEL[0xBDBABCBD] and EXHAUST_MODEL[tip]==model then
+        local event=cause=="upshift" and "u" or kind
+        return "five_charger_"..event..stage.."_"..v
+    end
     if model==EXHAUST_MODEL[0x11B61978] then
         local name,count=inside and "c" or "p",inside and 5 or 8
         if cause=="upshift" then name,count=inside and "g" or "u",inside and 10 or 4
         elseif cause=="limiter" or cause=="launch" then name,count=inside and "b" or "l",4 end
         mine.r33pick=((mine.r33pick or 0)+1)%120
         return "kcm_"..name..(mine.r33pick%count+1)
+    end
+    local key=mine.detailKey(model,tip,stage)
+    if key then
+        local code,event
+        if cause=="lift" and (kind=="m" or kind=="l") then
+            code,event=string.sub(key,4,4),kind
+        elseif cause=="upshift" and (kind=="d" or (kind=="m" and stage>=3)) then
+            code,event=string.sub(key,5,5),kind=="m" and "h" or "u"
+        end
+        if code and code~="0" then return string.sub(key,1,3)..code.."_"..event..stage.."_"..v end
     end
     local tag=mine.pilotByTip[tip]
     if not tag or EXHAUST_MODEL[tip]~=model then return nil end
@@ -2832,7 +3573,8 @@ local function sampleMine(dt)
         if mine.prep.enabled then
             local tag=mine.pilotByTip[exhaust]
             local key=stage and (mine.model==EXHAUST_MODEL[0x11B61978] and "r33"
-                or ((tag and EXHAUST_MODEL[exhaust]==mine.model and ("five_"..tag) or voice)..stage))
+                or (mine.model==EXHAUST_MODEL[0xBDBABCBD] and "five_charger"..stage)
+                or ((mine.detailKey(mine.model,exhaust,stage) or tag and EXHAUST_MODEL[exhaust]==mine.model and ("five_"..tag) or voice)..stage))
             if key and (key~=mine.prep.key or now>=(mine.prep.again or 0)) then
                 mine.popEvent("W"..key)
                 mine.prep.again=now+10
@@ -3358,7 +4100,7 @@ do
         if chord or rapidVoice or mine.engine.staged>=.25 then launchLock=true end
         if launchLock and gas<.16 and not rapidVoice and mine.engine.staged==0 then launchLock=false arm=nil end
         if mine.masterMix<=0 or not mine.revEnabled or mine.revMix<=0 or pausedBySuite or releaseFirst
-            or launchLock or math.abs(speed)>1.25 or dt>.12 or now<readyAt then arm=nil return end
+            or launchLock or math.abs(speed)>1.25 or dt>.16 or now<readyAt then arm=nil return end
         local a
         -- Start at pedal onset, then allow the tach to catch up after a short tap.
         if gas>.16 or (gas>.10 and ((arm and arm.pedal<=.16) or (not arm and rpm>=math.max(1650,mine.engine.red*.25)))) then
@@ -3457,7 +4199,8 @@ local function sampleTuned(t, cx, cy, cz, dt)
     end
     return true
 end
-local function traffic(dt)
+local function traffic(dt,probeClock)
+    clipCost.scan,clipCost.inspect,clipCost.sample=0,0,0
     if not TRAFFIC and mine.PARKED_ALARMS and now>=scanAt
         and mine.localDriver and mine.car and mine.alarmAudible() and native.available() then
         scanAt=now+.9
@@ -3467,17 +4210,28 @@ local function traffic(dt)
     local listening = now < soundUntil or #pending > 0
     local busy = #fresh > 0 or listening or #voices > 0 or (TRAFFIC and now >= scanAt) or #tuned > 0
     if not busy or not native.available() then return end
-    if TRAFFIC and now >= scanAt then scanAt = now + 0.9 scan() end
+    if TRAFFIC and now >= scanAt then
+        scanAt = now + 0.9
+        local t=probeClock and probeClock()
+        scan()
+        if t then clipCost.scan=(probeClock()-t)*1000 end
+    end
     local cx, cy, cz
     if listening or #fresh>0 or (#voices>0 and now>=sampleAt) then
         if listening then cx,cy,cz=listen() else cx,cy,cz=mine.camera() end
         if type(cx)~="number" or type(cz)~="number" then return end
     end
     if #pending > 0 then playPending() end
-    if #fresh > 0 then inspect(table.remove(fresh), cx, cy, cz) end -- one car per frame at most
+    if #fresh > 0 then
+        local t=probeClock and probeClock()
+        inspect(table.remove(fresh),cx,cy,cz)
+        if t then clipCost.inspect=(probeClock()-t)*1000 end
+    end
+    local sampling=#tuned>0 and probeClock and probeClock()
     for k = #tuned, 1, -1 do
         if not sampleTuned(tuned[k], cx, cy, cz, dt) then table.remove(tuned, k) end
     end
+    if sampling then clipCost.sample=(probeClock()-sampling)*1000 end
     if now >= sampleAt then
         sampleAt = now + 0.2
         for k = #voices, 1, -1 do
@@ -3825,7 +4579,10 @@ if clock and vise.ui and vise.ui.on_hud then
         if rapidVoice then releaseFirst=true stopRapid() end
     end)
 end
+-- Private probe. Emit after gameplay work and outside the timed block.
+local peakMs,peakRow,nextTrace=2,nil,0
 vise.on_tick(function(dt)
+    clipCost.window=0
     heartbeat=clock and clock()
     local elapsed=heartbeat and lastWall and heartbeat-lastWall or 0
     local interrupted=stalled or elapsed>=.40
@@ -3853,7 +4610,7 @@ vise.on_tick(function(dt)
     end
     now += dt
     guard(dt)
-    mine.phoneTick()
+    local p0=clock and clock()
     if REV_BATTLES or mine.wantsAudience(true) or drivingPops or shiftPops or limiterPops or LAUNCH_POPS or AGGRESSIVE_DOWNSHIFTS or (FLAMES and mine.heatEnabled) or (mine.NITROUS and mine.nosSound) then
         sampleMine(dt)
     elseif mine.car then
@@ -3862,15 +4619,22 @@ vise.on_tick(function(dt)
         mine.car,mine.stage,mine.engine,mine.checkAt,mine.lookAt=nil,nil,newEngine(6500),0,0
     end
     if REV_BATTLES and mine.battleBeat~=now then mine.battleReset() end
-    traffic(dt)
+    local p1=clock and clock()
+    traffic(dt,clock)
+    local p2=clock and clock()
     if mine.PARKED_ALARMS and dt<.090 then mine.showStep() end
+    local afterAlarm=clock and clock()
     mine.nearFX(dt)
+    local afterNear=clock and clock()
     if mine.pendingJet then mine.retryJet() end
+    local afterJet=clock and clock()
     if #queue > 0 then runQueue() end
+    local afterQueue=clock and clock()
     if mine.contact then mine.contactTick() end
     if clipCost.when==now and heartbeat then
         clipCost.tick=(clock()-heartbeat)*1000
     end
+    local p3=clock and clock()
     if now >= reportAt then
         if clipCost.tick then
             log(string.format("peak playback %.2f ms in %.2f ms Overrun tick, %s %s",clipCost.play,clipCost.tick,
@@ -3880,5 +4644,20 @@ vise.on_tick(function(dt)
         reportAt = now + 120
         report()
     end
+    if p3 then
+        local finish=clock()
+        local ms=(finish-heartbeat)*1000
+        if ms>peakMs then
+            peakMs=ms
+            peakRow=string.format("slow tick %.3f ms %s | guard %.3f player %.3f traffic %.3f effects %.3f report %.3f (playback included %.3f; traffic scan %.3f inspect %.3f sample %.3f)",
+                ms,tostring(mine.model),(p0-heartbeat)*1000,(p1-p0)*1000,(p2-p1)*1000,(p3-p2)*1000,(finish-p3)*1000,clipCost.window,clipCost.scan,clipCost.inspect,clipCost.sample)
+            peakRow..=string.format(" | alarm %.3f nearFX %.3f jet %.3f queue %.3f contact %.3f",
+                (afterAlarm-p2)*1000,(afterNear-afterAlarm)*1000,(afterJet-afterNear)*1000,(afterQueue-afterJet)*1000,(p3-afterQueue)*1000)
+        end
+        if peakRow and now>=nextTrace then
+            log(peakRow)
+            peakMs,peakRow,nextTrace=2,nil,now+10
+        end
+    end
 end)
-log("2.16-road.11 ready | rebuilt blips follow suite setting at all trims, pops require a supported exhaust")
+log("2.16-road.12 audience director 7 brake and sight ready | rebuilt blips follow suite setting at all trims, pops require a supported exhaust")
