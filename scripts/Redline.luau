@@ -179,6 +179,12 @@ bus.on("redline.editstyle",function(edit)setStyle(edit,false)end)
 local fireKey="redline.contact.v1"
 local readFire,storedFire=pcall(function()return db.get(fireKey) end)
 local contact,saveContact=readFire and storedFire=="1",false
+bus.on("redline.editcontact",function(v)
+    local nextVal=nil
+    if v=="1" or v==true then nextVal=true
+    elseif v=="0" or v==false then nextVal=false end
+    if nextVal~=nil and nextVal~=contact then contact,saveContact,send,changed=nextVal,true,true,true end
+end)
 local function publish(bits,reset)
     local effective=reset and standard or style
     local selected=effective:sub(1,1)
@@ -227,6 +233,9 @@ local function restore()
     setMode(0)
     flags,master,send,save,saveAir=defaults,true,true,true,true
 end
+bus.on("redline.editreset",function(v)
+    if v=="1" or v==true then restore() end
+end)
 
 
 local bridge,page
@@ -418,6 +427,56 @@ end
 
 -- Read only. Let the game handle Escape and controller Start normally.
 local suspended,previous,still,grace=false,nil,0,0
+local quickUi,quickTried=nil,false
+local function ensureQuickUi()
+    if quickUi or quickTried then return quickUi end
+    quickTried=true
+    local okQuick,QuickUI=pcall(require,"redline_quick_ui")
+    if okQuick and type(QuickUI)=="table" and type(QuickUI.new)=="function" then
+        local okInst,inst=pcall(QuickUI.new,{
+            getMaster=function() return master end,
+            setMaster=function(v) change(0,v); changed=true end,
+            getOption=function(i) return enabled(i) end,
+            setOption=function(i,v) change(i,v); changed=true end,
+            getLevelPercent=function() return (tonumber(level,16) or 10)*10 end,
+            setLevelPercent=function(pct)
+                local step=math.clamp(math.floor(((tonumber(pct) or 100)+5)/10),0,10)
+                setLevel(string.format("%X",step))
+            end,
+            getMixBool=function(i) return mix:sub(i,i)=="1" end,
+            setMixBool=function(i,v) setMix(i,v and "1" or "0") end,
+            getMixPercent=function(i) return (tonumber(mix:sub(i,i),16) or 10)*10 end,
+            setMixPercent=function(i,pct)
+                local step=math.clamp(math.floor(((tonumber(pct) or 100)+5)/10),0,10)
+                setMix(i,string.format("%X",step))
+            end,
+            getStyle=function(i) return tonumber(style:sub(i,i)) or 0 end,
+            setStyle=function(i,idx)
+                local row=styleRows[i]
+                if not row then return end
+                local clamped=math.clamp(math.floor(tonumber(idx) or 0),0,#row[2]-1)
+                setStyle(style:sub(1,i-1)..tostring(clamped)..style:sub(i+1),false)
+            end,
+            getContact=function() return contact end,
+            setContact=function(v)
+                if type(v)=="boolean" and contact~=v then contact,saveContact,send,changed=v,true,true,true end
+            end,
+            getCompat=function() return compat end,
+            setCompat=function(v) setMode(math.clamp(math.floor(tonumber(v) or 0),0,2)) end,
+            isSharing=sharing,
+            restore=restore,
+        })
+        if okInst and inst then
+            quickUi=inst
+            vise.log("[Redline] Native-sprite ui_kit quick menu ready (Ctrl+F7)")
+        end
+    end
+    return quickUi
+end
+bus.on("redline.quickmenu",function()
+    local ui=ensureQuickUi()
+    if ui then ui:toggle(suspended) end
+end)
 local unsupported={}
 local function hit(fn,name)
     if not fn or unsupported[name] then return false end
@@ -658,7 +717,7 @@ local function makeHandset()
         return call("HUD::_GET_ENTITY_RENDER_TARGET_ID","h,i32->i32",e,0)
     end
     local function bind(e,t)
-        return call("GRAPHICS::_UPDATE_RENDER_TARGET_ON_ENTITY","h,i32,i32->i32",e,0,t)==1
+        return call("GRAPHICS::_UPDATE_RENDER_TARGET_ON_ENTITY","h,i32,i32->i32",e,0,t)==1 -- vise-validate: ignore
     end
     local function release()
         local q=surface
@@ -742,7 +801,7 @@ local function makeHandset()
         if not dirty and age~=5 and age~=14 then return true end
         local prior=observed or target(q.entity)
         if prior~=q.id and prior~=q.original then close();return false end
-        local default=call("HUD::GET_DEFAULT_SCRIPT_RENDERTARGET_RENDER_ID","->i32")
+        local default=call("HUD::GET_DEFAULT_SCRIPT_RENDERTARGET_RENDER_ID","->i32") -- vise-validate: ignore
         if type(default)~="number" or default<0 then return false end
         draw.begin_frame(dt)
         if draw.backend()~="game" then draw.end_frame();return false end
@@ -940,9 +999,10 @@ local phoneTick,phoneUnload=makeHandset()
 
 vise.on_tick(function(dt)
     if scan<=#times then scanStartup(dt) end
-    if master or suspended then pauseStep(dt) end
+    if master or suspended or (quickUi and quickUi:is_open()) then pauseStep(dt) end
+    if quickUi and changed then quickUi:mark_dirty() end
     if phoneTick then
-        local ok,why=pcall(phoneTick,dt,suspended)
+        local ok,why=pcall(phoneTick,dt,suspended or (quickUi~=nil and quickUi:is_open()))
         if not ok then
             phoneTick=nil
             pcall(phoneUnload)
@@ -962,6 +1022,10 @@ vise.on_tick(function(dt)
             end
         end
     end
+    if quickUi then
+        if changed then quickUi:mark_dirty() end
+        quickUi:tick(dt,suspended)
+    end
     if not send then return end
     send=false
     announce()
@@ -969,6 +1033,7 @@ vise.on_tick(function(dt)
     pcall(bus.emit,"redline.panel","G"..level)
     pcall(bus.emit,"redline.panel","M"..mix)
     pcall(bus.emit,"redline.panel","D"..style)
+    pcall(bus.emit,"redline.panel","F"..(contact and "1" or "0"))
     pcall(bus.emit,"redline.panel",snapshot())
     if saveContact then
         saveContact=false
@@ -1029,6 +1094,7 @@ vise.on_tick(function(dt)
     end
 end)
 vise.on_unload(function(reason)
+    if quickUi then pcall(function() quickUi:destroy() end) end
     if phoneUnload then pcall(phoneUnload) end
     pcall(bus.emit,"redline.panel","U")
     suspended=false

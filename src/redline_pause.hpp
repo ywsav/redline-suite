@@ -2,6 +2,7 @@
 // Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.
 // Combined suite only. VISE owns the list, page focus and Back destination.
 // No native calls on render/input threads. The script remains the only settings writer.
+#include "redline_native_settings.hpp"
 namespace panel {
 constexpr unsigned levelMask=1u<<30;
 char masterLevel='A';
@@ -158,6 +159,11 @@ void closePage(bool back){
         (void)api->set_pause_page_active(api->ctx,row,0);
 }
 int32_t VISE_CALL selectPage(void*,vise_handle_t h){
+    {
+        Guard guard;
+        if(!attached || !sameRow(h) || active.load())return 0;
+    }
+    if(native_settings::open())return 1;
     Guard guard;
     if(!attached || !sameRow(h) || active.load())return 0;
     if(api->set_pause_page_active(api->ctx,h,1)!=VISE_OK)return 0;
@@ -289,6 +295,7 @@ void paint(const vise_draw_api_v1* d,uint64_t now){
     label(42,862,"D-pad / stick   Move       X / A   Select       Circle / B   Back",23,false,false,true);
 }
 void VISE_CALL render(void*,const vise_draw_api_v1* d){
+    if(api)native_settings::poll(api);
     if(!active.load())return;
     Guard guard;
     if(!active.load())return;
@@ -304,6 +311,7 @@ void VISE_CALL render(void*,const vise_draw_api_v1* d){
 }
 
 void unmount(){
+    native_settings::unmount();
     {
         Guard guard;
         attached=false;
@@ -319,12 +327,13 @@ void VISE_CALL state(void*,vise_str_view_t,vise_str_view_t payload){
     if(!api || !payload.data)return;
     std::string_view msg(payload.data,payload.len);
     if(msg.size()>=2 && msg.front()=='"' && msg.back()=='"')msg=msg.substr(1,msg.size()-2);
+    if(msg=="U"){unmount();return;}
+    native_settings::on_panel(msg);
     if(msg.size()==2 && msg[0]=='G' && suite_volume::digit(msg[1])>=0){
         Guard guard;
         if(!(dirty&levelMask))masterLevel=msg[1];
         return;
     }
-    if(msg=="U"){unmount();return;}
     if(msg.size()==9 && msg[0]=='M'){
         for(int i=0;i<8;i++){
             char c=msg[i+1];
