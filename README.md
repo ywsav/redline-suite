@@ -14,7 +14,7 @@ Engine sound, turbo, supercharger, exhaust pops, flames and downshifts for GTA V
 </div>
 
 > [!IMPORTANT]
-> **Please don't reupload Redline or reuse its code, sounds or files in your own mod, pack or launcher without my permission.** The only official pages are this one and [GTA 6 Mods](https://gta6-mods.fr/en/redline-automotive-overhaul/).
+> **Please don't reupload Redline or reuse its code, sounds or files in your own mod, pack or launcher without my permission.** The only official pages are this one, [GTA 6 Mods](https://gta6-mods.fr/en/redline-automotive-overhaul/) and my PortWatch page.
 >
 > **Want to help or build on it?** Ask me first on [Discord](https://discord.gg/Pkmt8JjHfd) or open an issue or pull request here. A fork made only to send me a pull request is fine. Showing Redline in videos and linking to this page is always fine. See the [license](LICENSE).
 
