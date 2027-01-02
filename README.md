@@ -165,7 +165,7 @@ The handbrake is **Space** on keyboard, or **A** / **Cross** on a controller. Po
 
 **Want the disk space back?** 1.1.3 drops 4,590 old engine recordings, about 452 MB. Only the Manager can remove them from your game folder. It backs them up first and keeps files you edited. Copying a zip by hand leaves them there, which is harmless.
 
-**Choose one.** Have about 1.5 GB free, plus room for the download and a backup. GTA VI build 1.0.2.1 in offline story mode and VISE are required separately. The automatic GitHub source code archives do not include the sound libraries.
+**Choose one.** Have about 1.5 GB free, plus room for the download and a backup. GTA VI build 1.0.2.1 in offline story mode and VISE are required separately. Do not use the automatic GitHub "Source code" archives. They are not an install.
 
 ### Steps
 
