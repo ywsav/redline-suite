@@ -654,10 +654,18 @@ local function stageOf(car, model)
         model = type(id) == "string" and string.upper(id) or nil
     end
     if not model or EXHAUST_MODEL[exhaust] ~= model then return nil, exhaust end
-    return ENGINE_STAGE[item(car, ENGINE_SLOT) or 0] or 0, exhaust, voice
+    local engine=item(car, ENGINE_SLOT)
+    return ENGINE_STAGE[engine or 0] or 0, exhaust, voice, engine
 end
 
 local now = 0
+mine.warmup=1
+function mine.playerPed()
+    if mine.pedSample then return mine.pedSample end
+    local p=read("PLAYER::PLAYER_PED_ID","->h")
+    if mine.inTick and valid(p) then mine.pedSample=p end
+    return p
+end
 -- No player pad query. Zero from the vehicle is a real release.
 local drive={slot=buffer.create(16),gas="0x00000000EA0151DC",brake="0x000000000E83633C",primary={}} -- vise-validate: ignore (vehicle gas and brake input IDs passed as u64 data, not native calls)
 function drive.axis(car,key)
@@ -802,6 +810,11 @@ local function runQueue()
                 end
                 -- On a thrown particle call consume no more custom colour. Restore neutral.
                 if tint and not ok then read("GRAPHICS::SET_PARTICLE_FX_NON_LOOPED_COLOUR","f32,f32,f32->",1,1,1) end
+                -- A successful particle submission is the closest observable signal to a visible flame.
+                if ok and f.scale>0 then
+                    local owner=if f.group=="traffic" then mine.other else mine
+                    if owner and owner.car==f.car then owner.flameSent(f.car,f.part) end
+                end
                 if f.group~="traffic" then
                     if ok then sent+=1 else failed+=1 end
                     if ok and f.contact and f.scale>=6 then mine.contactTip(f) end
@@ -828,7 +841,7 @@ local function runQueue()
         end
     end
 end
-local function addFlames(car, tips, voice, stage, kind, variant, size, group, offsets)
+local function addFlames(car, tips, voice, stage, kind, variant, size, group, offsets, part)
     if kind=="l" and not bigFlames then kind="m" end
     if not FLAMES or gain <= 0 or #tips == 0 or not assetReady() then return 0 end
     local list = kind == "l" and BANGS[voice][stage + 1][variant] or ONE_BANG
@@ -857,7 +870,7 @@ local function addFlames(car, tips, voice, stage, kind, variant, size, group, of
         count += 1
         local bone=tips[paired and i or 1]
         table.insert(queue, {
-            contact=impact, big = kind=="l", group = group or "traffic", at = now + bang[1], car = car, bone = bone, offset = offsets and offsets[bone],
+            part=part, contact=impact, big = kind=="l", group = group or "traffic", at = now + bang[1], car = car, bone = bone, offset = offsets and offsets[bone],
             scale = FLAME_SIZE[stage + 1] * FLAME_SHARE[kind] * bang[2] * gain * size * (smallPair and .82 or paired and .94 or 1),
         })
     end
@@ -1184,10 +1197,16 @@ local bursts, told = { s = 0, d = 0, m = 0, l = 0, r = 0 }, {}
 local rapidVoice -- the launch clip playing now
 local why = { lift = 0, upshift = 0, downshift = 0, limiter = 0, overrun = 0, launch = 0 }
 local loudLogged = 0
+function mine.rideOf(ped)
+    if mine.carSample and ped==mine.pedSample then return mine.carSample end
+    local v=read("PED::GET_VEHICLE_PED_IS_USING","h,b->h",ped,false)
+    if mine.inTick and ped==mine.pedSample and valid(v) then mine.carSample=v end
+    return v
+end
 local function myCar()
-    local ped = read("PLAYER::PLAYER_PED_ID", "->h")
+    local ped = mine.playerPed()
     if not valid(ped) then return nil end
-    local car = read("PED::GET_VEHICLE_PED_IS_USING", "h,b->h", ped, false)
+    local car = mine.rideOf(ped)
     if valid(car) then
         mine.owner=ped
         mine.localDriver=read(SEAT,"h,i32->h",car,-1)==ped
@@ -1467,7 +1486,7 @@ do
     end
     local function safe(car)
         if not buffer or not vise.memory or not vise.memory.read or myCar()~=car then return end
-        local me=read("PLAYER::PLAYER_PED_ID","->h")
+        local me=mine.playerPed()
         if not valid(me) or read("PLAYER::GET_PLAYER_WANTED_LEVEL","h->i32",me)~=0
             or read("VISE::_IS_MISSION_ACTIVE","->b")~=false
             or read("ANIMSCENE::_IS_CUTSCENE_PLAYING","->b")~=false
@@ -2654,7 +2673,7 @@ local function approach(value,target,dt,tau)
 end
 -- Core smoke used by the installed burnout effect. Never start a steam jet.
 local pipeSmoke=0x60F8F9E7
-local function thermal(mine,secondary)
+local function thermal(mine,secondary,settings)
 local hot = {}
 local ports={{},{}}
 local function stopWisps()
@@ -2697,14 +2716,23 @@ function mine.heatHitch(dt)
     hot.peek,hot.stageUntil,hot.shiftUntil,hot.lift,hot.pedal,hot.demand,hot.poll=0,0,0,0,0,0,0
 end
 
+function mine.flameSent(car,part)
+    if HOT_TIPS and FLAMES and mine.stage~=nil and part and part~=0 and hot.car==car
+        and hot.part==part and mine.exhaust==part then
+        hot.flameAt=now
+        hot.flameCount+=1
+    end
+end
 function mine.mixHeat(glow,smoke)
     if mine.other then mine.other.mixHeat(glow,smoke) end
     HOT_TIPS,HEAT_SMOKE=glow,smoke
     mine.heatEnabled=glow or smoke
+    if not glow then hot.flameAt,hot.flameBlend=nil,0 end
     if not smoke and hot.untilAt then stopWisps() end
     if not mine.heatEnabled then mine.resetHeat() end
 end
 function mine.resetHeat()
+    hot.flameAt,hot.flameBlend,hot.flameCount=nil,0,0
     hot.demand,hot.poll=0,0
     hot.accum,hot.slow,hot.stageUntil,hot.shiftUntil=0,0,0,0
     hot.prevRPM,hot.prevSpeed,hot.staging,hot.failed=nil,nil,false,false
@@ -2737,13 +2765,13 @@ function mine.noteBurst(car,kind,source)
     hot.tail=math.max(hot.tail,.62)
     hot.accum=math.min(1,hot.accum+(kind=="r" and .043 or .065))
     if mine.TIP_FLASH then hot.surge=math.min(1,hot.surge+.40) end
-    hot.temp=math.min(1,hot.temp+(kind=="l" and .045 or kind=="r" and .017 or .024))
+    hot.temp=math.min(1,hot.temp+settings.warmup*(kind=="l" and .045 or kind=="r" and .017 or .024))
 end
 function mine.heatReport()
     if hot.car then log(string.format("heat %s %.0f%% peak %.0f%% exterior=%s glowRequested=%s smokeHandles=%d revs=%d delayed=%d burnouts=%d lifts=%d",
         tostring(mine.model),100*hot.temp,100*hot.peak,tostring(hot.visible),tostring(hot.lit),hot.loops,hot.blips,hot.taps,hot.burns,hot.lifts))
-        log(string.format("pipe staged=%d shifts=%d active=%.1fs reduced=%d boost=%d trim=%d heatRate=%.2f retention=%.2f",
-            hot.launchCount,hot.shifts,hot.timeOn,hot.budgetSteps,mine.pipeBoost,mine.pipeLevel,mine.heatRate,mine.retention))
+        log(string.format("pipe staged=%d shifts=%d active=%.1fs reduced=%d boost=%d trim=%d heatRate=%.2f retention=%.2f warmup=%.0f%% jets=%d",
+            hot.launchCount,hot.shifts,hot.timeOn,hot.budgetSteps,mine.pipeBoost,mine.pipeLevel,mine.heatRate,mine.retention,settings.warmup*100,hot.flameCount))
     end
 end
 -- Heat and smoke never use the projected flame point or the flame bone ordering.
@@ -2861,7 +2889,7 @@ function mine.flowStep(car,rpm,gas,dt)
     for i=1,(pair and 2 or 1) do
         local bone=tips[i].idx
         mine.nosJets+=1
-        table.insert(queue,{at=now,car=car,group="nos",scale=(.60+.27*load)*gain*mine.PLAYER_FLAME_SIZE,
+        table.insert(queue,{at=now,car=car,group="nos",part=mine.exhaust,scale=(.60+.27*load)*gain*mine.PLAYER_FLAME_SIZE,
             bone=bone,offset=tips.flare[bone],port=tips[i],pair=pair})
     end
 end
@@ -2894,7 +2922,7 @@ local function sense(dt,car,rpm,speed,gas,hand)
         hot.blips+=1
         if gas<.25 then
             hot.taps+=1
-            hot.temp=math.min(1,hot.temp+.012*rev*hot.drive)
+            hot.temp=math.min(1,hot.temp+.012*rev*hot.drive*settings.warmup)
         end
         hot.tap=false
     end
@@ -2941,7 +2969,8 @@ local function sense(dt,car,rpm,speed,gas,hand)
     hot.hold=math.clamp(hot.hold+dt*(work>.28 and .26 or -.52),0,1)
     hot.energy=approach(hot.energy,work,dt,work>hot.energy and .12 or .43)
     local cool=(.017+.014*math.min(speed/55,1))*(1-math.min(1,work))/mine.retention
-    hot.temp=math.clamp(hot.temp+dt*(.098*work-cool),0,1)
+    local net=.098*work-cool
+    hot.temp=math.clamp(hot.temp+dt*(net>0 and net*settings.warmup or net),0,1)
     hot.peak=math.max(hot.temp,hot.peak)
     hot.tail=math.max(hot.energy,hot.tail*math.exp(-dt/(2.30*mine.retention)))
     -- Load creates a reservoir, separate from heat. It clears faster at speed.
@@ -2979,6 +3008,16 @@ function mine.exhaustHeat(dt,car,rpm,speed,gas,hand,sampledCar,running)
         return
     end
     sense(dt,car,rpm,speed,gas,hand)
+    -- Preserve the existing thermal and smoke model. Only modulate the pipe light.
+    if hot.flameAt then
+        local age=now-hot.flameAt
+        if age<0 or age>=1.35 or not HOT_TIPS or mine.stage==nil then
+            hot.flameAt,hot.flameBlend=nil,0
+        else
+            local u=math.clamp(age-.35,0,1)
+            hot.flameBlend=math.min(hot.flameBlend+dt*5,1-u*u*(3-2*u))
+        end
+    end
     hot.slow=approach(hot.slow,dt>.055 and 1 or 0,dt,.38)
     if hot.untilAt then hot.timeOn+=dt end
 
@@ -3008,7 +3047,7 @@ function mine.exhaustHeat(dt,car,rpm,speed,gas,hand,sampledCar,running)
     local puff=HEAT_SMOKE and hot.temp>.245 and (hot.tail>.11 or hot.accum>.14 or lifting)
         and not hot.untilAt and now>=hot.smokeAt and dt<=.135
     if wind>.7 and (low or hot.energy<.38) then puff=false end
-    if not HOT_TIPS and not puff then return end
+    if hot.flameBlend<=0 and not puff then return end
     local tips=mine.heatPorts(car)
     if not tips or #tips==0 then
         if not hot.missed then log("heat waiting for tip anchors "..tostring(mine.model)) hot.missed=true end
@@ -3031,7 +3070,7 @@ function mine.exhaustHeat(dt,car,rpm,speed,gas,hand,sampledCar,running)
         hot.push=math.min(1,hot.energy+.24*hot.accum)
     end
     local n=math.min(secondary and 1 or 2,#tips)
-    local glow=math.min(1,hot.bright)
+    local glow=math.min(1,hot.bright)*hot.flameBlend
     local shimmer=(.005+.014*hot.energy)*(math.sin(now*9.7)+.55*math.sin(now*16.3+.4))
     local intensity=glow*(.42+.58*glow)*(2.38+44*hot.day)*gain*(1+shimmer)
     local radius=.145+.155*hot.day+.095*glow
@@ -3075,9 +3114,9 @@ function mine.exhaustHeat(dt,car,rpm,speed,gas,hand,sampledCar,running)
     end
 end
 end
-thermal(mine,false)
+thermal(mine,false,mine)
 local other={pipeBounds=mine.pipeBounds,engine={red=6500},heatEnabled=mine.heatEnabled,probe=0}
-thermal(other,true)
+thermal(other,true,mine)
 mine.other=other
 function mine.dropOther()
     if other.car then other.resetHeat() end
@@ -3408,7 +3447,7 @@ function mine.playerFX(car,stage,kind,v,group,retry)
         end
         return
     end
-    local flames = addFlames(car, mine.tips, mine.voice, stage, kind, v, 1, group, mine.offsets)
+    local flames = addFlames(car, mine.tips, mine.voice, stage, kind, v, 1, group, mine.offsets, mine.exhaust)
     if big and flames>0 and (mine.loggedJetCar~=car or mine.loggedJetPart~=mine.exhaust or retry) then
         mine.loggedJetCar,mine.loggedJetPart=car,mine.exhaust
         log(string.format("big FX queued %s part %08X stage %d %s: %d jets, %s%s",
@@ -3556,8 +3595,30 @@ local function sampleMine(dt)
             if type(id)=="string" then mine.model=string.upper(id) end
         end
         mine.checkAt = now + 0.5
-        local stage, exhaust, voice = stageOf(car, mine.model)
-        if mine.exhaust~=exhaust or mine.tipsFor and mine.tipsFor~=car then
+        local stage, exhaust, voice, engine = stageOf(car, mine.model)
+        -- A rebuild can reuse the handle. Never borrow the donor's exhaust entitlement.
+        local modelChanged=false
+        if not stage and exhaust and EXHAUST_MODEL[exhaust] and mine.model~=EXHAUST_MODEL[exhaust]
+            and (mine.lastProbePart~=exhaust or now>=(mine.nextModelProbe or 0)) then
+            mine.lastProbePart,mine.nextModelProbe=exhaust,now+2
+            local id=read("ENTITY::GET_ENTITY_MODEL","h->u64",car)
+            if type(id)=="string" and string.upper(id)~=mine.model then
+                mine.model=string.upper(id)
+                modelChanged=true
+                stage,exhaust,voice,engine=stageOf(car,mine.model)
+            end
+        end
+        if mine.model and not stage then engine=item(car,ENGINE_SLOT) end
+        local engineChanged=engine~=nil and mine.lastEngine~=nil and mine.lastEngine~=engine
+        if mine.lastFitCar~=car or mine.lastFitModel~=mine.model or mine.lastEngine~=engine or mine.exhaust~=exhaust then
+            mine.lastFitCar,mine.lastFitModel,mine.lastEngine=car,mine.model,engine
+            local reason=if stage~=nil then "matched" elseif not exhaust or exhaust==0 then "stock-or-unreadable" elseif not TOP_EXHAUST[exhaust] then "unknown-exhaust" else "model-mismatch"
+            log(string.format("FX fit model=%s exhaust=%08X engine=%08X stage=%s reason=%s",tostring(mine.model),
+                exhaust or 0,engine or 0,tostring(stage),reason))
+        end
+        if modelChanged then mine.resetHeat() clearShift() stopRapid() mine.engine=newEngine(6500) end
+        if modelChanged or engineChanged or mine.exhaust~=exhaust or mine.tipsFor and mine.tipsFor~=car then
+            mine.audioCar,mine.audioTips=nil,nil
             mine.pendingJet=nil
             mine.exhaust,mine.tipsFor,mine.offsets,mine.retryTips,mine.checkedTips=exhaust,nil,nil,0,false
             mine.tips={}
@@ -3581,7 +3642,7 @@ local function sampleMine(dt)
             end
             mine.prep.key=key
         end
-        local level=stage or (mine.model and ENGINE_STAGE[item(car,ENGINE_SLOT) or 0]) or 0
+        local level=stage or ENGINE_STAGE[engine or 0] or 0
         local turbo=mine.turboKey~=nil and mine.turboKey==mine.model
         mine.showGrade=level
         mine.thermalSetup(car,level,turbo)
@@ -3961,7 +4022,7 @@ do
             or read("VEHICLE::IS_VEHICLE_ALARM_ACTIVATED","h->b",h)~=false then return reject("dead or alarm busy") end
         local model=read("ENTITY::GET_ENTITY_MODEL","h->u64",h)
         local speed=read("ENTITY::GET_ENTITY_SPEED","h->f32",h)
-        local ped=read("PLAYER::PLAYER_PED_ID","->h")
+        local ped=mine.playerPed()
         if type(model)~="string" or read("VEHICLE::IS_THIS_MODEL_A_CAR","u64->b",model)~=true
             or type(speed)~="number" or not (speed>=0 and speed<.10)
             or NOT_IN_TRAFFIC[item(h,EXHAUST_SLOT)] then return reject("restricted type or moving") end
@@ -4002,7 +4063,7 @@ local function inspect(car, cx, cy, cz)
     end
     if not stage then return end
     if #tuned >= 8 then table.remove(tuned, 1) end
-    table.insert(tuned, { car = car, stage = stage, voice = voice, engine = newEngine(5200), gas = 0, last = 0 })
+    table.insert(tuned, { car = car, exhaust=exhaust, stage = stage, voice = voice, engine = newEngine(5200), gas = 0, last = 0 })
 end
 local function scan()
     if knownCount > 400 then -- forget old cars now and then
@@ -4026,9 +4087,9 @@ local function scan()
             end
         end
     end
-    local ped = read("PLAYER::PLAYER_PED_ID", "->h")
+    local ped = mine.playerPed()
     if not valid(ped) then return end
-    local own = read("PED::GET_VEHICLE_PED_IS_USING", "h,b->h", ped, false)
+    local own = mine.rideOf(ped)
     if valid(own) then
         for k = #tuned, 1, -1 do if tuned[k].car == own then table.remove(tuned, k) end end
         if not known[own] then known[own] = true knownCount += 1 end
@@ -4075,7 +4136,7 @@ do
         if type(mission)=="function" then ok,on=pcall(mission)
         else ok,on=true,read("VISE::_IS_MISSION_ACTIVE","->b") end
         if not ok or on~=false or myCar()~=own or not mine.localDriver then return end
-        local me=read("PLAYER::PLAYER_PED_ID","->h")
+        local me=mine.playerPed()
         if not valid(me) or read("PLAYER::GET_PLAYER_WANTED_LEVEL","h->i32",me)~=0
             or read("ANIMSCENE::_IS_CUTSCENE_PLAYING","->b")~=false
             or read("MISC::_GET_PAUSE_STATE_FLAGS","->i32")~=0
@@ -4144,7 +4205,7 @@ local function popTraffic(t, kind, d, x, y, z)
     -- Use only the existing speed-of-sound interval. A cold miss never postpones playback.
     if mine.prep.enabled and mine.masterMix>0 then mine.popEvent("T"..pending[#pending].file) end
     if d < 70 and (kind == "m" or kind == "l") then
-        addFlames(t.car, t.tips, t.voice, t.stage, kind, v, 0.7)
+        addFlames(t.car, t.tips, t.voice, t.stage, kind, v, 0.7, nil, nil, t.exhaust)
     end
 end
 local function playPending()
@@ -4204,7 +4265,7 @@ local function traffic(dt,probeClock)
     if not TRAFFIC and mine.PARKED_ALARMS and now>=scanAt
         and mine.localDriver and mine.car and mine.alarmAudible() and native.available() then
         scanAt=now+.9
-        local ped=read("PLAYER::PLAYER_PED_ID","->h")
+        local ped=mine.playerPed()
         if valid(ped) then carsNear(ped,true) end
     end
     local listening = now < soundUntil or #pending > 0
@@ -4404,6 +4465,12 @@ if vise.events and vise.events.on and vise.events.emit then
             log("applied launch="..tostring(LAUNCH_POPS).." lift="..tostring(drivingPops).." limiter="..tostring(limiterPops).." flags="..bits)
         end
     end)
+    pcall(vise.events.on,"redline.heat",function(v)
+        if v=="H0" or v=="H1" or v=="H2" then
+            local rate=if v=="H2" then .50 elseif v=="H1" then .75 else 1
+            if mine.warmup~=rate then mine.warmup=rate log(string.format("pipe warm-up %.0f%%",rate*100)) end
+        end
+    end)
     pcall(vise.events.emit,"redline.request",true)
 end
 -- Optional Show effect. Each big burst visits at most twelve nearby peds,
@@ -4425,7 +4492,7 @@ do
     local function context(car)
         if not mine.contact or not FLAMES or not bigFlames or mine.map~="Show" or pausedBySuite
            or not mine.localDriver or mine.away or mine.flow or mine.car~=car or not alive(car) then return end
-        local me=read("PLAYER::PLAYER_PED_ID","->h")
+        local me=mine.playerPed()
         local speed=read("ENTITY::GET_ENTITY_SPEED","h->f32",car)
         if not valid(me) or read(SEAT,"h,i32->h",car,-1)~=me or not (speed and speed>=0 and speed<=.85)
            or read("PLAYER::GET_PLAYER_WANTED_LEVEL","h->i32",me)~=0
@@ -4582,6 +4649,7 @@ end
 -- Private probe. Emit after gameplay work and outside the timed block.
 local peakMs,peakRow,nextTrace=2,nil,0
 vise.on_tick(function(dt)
+    mine.inTick,mine.pedSample,mine.carSample=false,nil,nil
     clipCost.window=0
     heartbeat=clock and clock()
     local elapsed=heartbeat and lastWall and heartbeat-lastWall or 0
@@ -4609,6 +4677,7 @@ vise.on_tick(function(dt)
         return
     end
     now += dt
+    mine.inTick=true
     guard(dt)
     local p0=clock and clock()
     if REV_BATTLES or mine.wantsAudience(true) or drivingPops or shiftPops or limiterPops or LAUNCH_POPS or AGGRESSIVE_DOWNSHIFTS or (FLAMES and mine.heatEnabled) or (mine.NITROUS and mine.nosSound) then
@@ -4634,6 +4703,7 @@ vise.on_tick(function(dt)
     if clipCost.when==now and heartbeat then
         clipCost.tick=(clock()-heartbeat)*1000
     end
+    mine.inTick,mine.pedSample,mine.carSample=false,nil,nil
     local p3=clock and clock()
     if now >= reportAt then
         if clipCost.tick then

@@ -1,3 +1,19 @@
+# Redline 1.1.4 | Small fixes and tweaks
+
+- Pipes now glow briefly after a flame. Hard driving alone no longer lights them. Smoke still follows heat.
+- New **Pipe warm-up** setting for your car and nearby traffic: Normal, Gradual (75%) or Slow (50%). Cooling is unchanged.
+- **Redline Interior Adjustment:** better audio feedback and positioning. Optional, VODKA Continued only, in Manager > Help & logs.
+- Settings are grouped better, in one scrollable VISE menu. It uses the new RedlineMenu.asi, so install it together with the scripts. The phone app and pause menu still work.
+- Redline checks the car model again when the exhaust does not match after a swap. Unknown combinations are still not supported.
+- Redline repeats fewer player and vehicle checks, and spreads its traffic sound checks over more frames. A traffic car may take slightly longer to get its sound in heavy traffic.
+- Detailed timing and audio buffer logging are now off by default. Turn them on only for a bug report.
+- Manager 1.0.10 installs this update over a complete 1.1.3, or the full version over anything else. It also handles mixed folder separators.
+- Taken out: the pipe glow from hard driving alone. The sounds, shifts and pop timing are the same as in 1.1.3.
+- The Annis Elegy (Skyline) sound is still experimental and a work in progress.
+- No FPS promise. The Linux test build is separate and has not changed.
+
+Thanks to the players who shared hitch logs and asked for a slower exhaust glow.
+
 # Redline 1.1.3 | Fuller sound from ignition to the next gear
 
 **Sound**

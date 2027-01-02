@@ -1176,9 +1176,12 @@ function near.pick(ped,car)
             if not (q.x and q.y and q.z) then near.pending=nil return end
         end
         near.open(ped)
+        if not q then return end -- defer ordinary evaluation, keep reply timing
     end
     if not near.list then return end
+    local inspected=false
     for _=1,2 do
+        if inspected and not q then return end
         if near.index>=near.count then
             near.list=nil
             if not q and near.best and near.best~=car then near.set(near.best,near.candidate) end
@@ -1197,6 +1200,7 @@ function near.pick(ped,car)
             if h==near.car then d*=.75 end
             if d>=near.dist then continue end
         end
+        inspected=true
         local key=read("ENTITY::GET_ENTITY_MODEL","h->u64",h)
         local kind=type(key)=="string" and (drive.resolve(string.upper(key)) or electric[string.upper(key)])
         if not kind or (type(kind)=="number" and not suiteEv) or (type(kind)=="table" and not (suiteIce or near.fx)) then continue end
@@ -1342,6 +1346,7 @@ function near.tick()
         near.ride=read("PED::GET_VEHICLE_PED_IS_USING","h,b->h",near.ped,false)
         near.x,near.y,near.z=read(CAM_POS,"->v3")
         if not (near.x and near.y and near.z) then near.ped,near.pending=nil,nil near.cancel() return end
+        near.sampled=true
     end
     if not near.ped then return end
     if not near.rev then
@@ -1605,6 +1610,7 @@ vise.on_tick(function(dt)
     if dt > 0.50 then near.sceneAt,near.clearAt=0,nil suspend() lastGameTime=nil return end
     if near.inScene() then return end
     if room.pending and room.car and room.car==activeCar and raceLive==room.route and ROOM_REFLECTIONS then room.collect() end
+    near.sampled=false
     near.tick()
     local sentRoute=nil
     if now < scanAt then
@@ -1627,9 +1633,9 @@ vise.on_tick(function(dt)
         if now<scanAt then return end
     end
     scanAt = now + 0.10
-    local ped = read("PLAYER::PLAYER_PED_ID", "->h")
+    local ped = if near.sampled then near.ped else read("PLAYER::PLAYER_PED_ID", "->h")
     if not valid(ped) then if currentCar ~= nil then clear() end return end
-    local car = read("PED::GET_VEHICLE_PED_IS_USING", "h,b->h", ped, false)
+    local car = if near.sampled then near.ride else read("PED::GET_VEHICLE_PED_IS_USING", "h,b->h", ped, false)
     local using=valid(car)
     if not using then
         if not currentCar then return end

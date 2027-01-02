@@ -1,6 +1,6 @@
--- Redline Automotive Overhaul 1.1.3 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
+-- Redline Automotive Overhaul 1.1.4 | Copyright (c) 2026 ywsav (Aries). All rights reserved.
 -- Official author: ywsav. No reuploads, edits for release, or reuse in other mods without permission. See LICENSE.txt.
--- Redline Suite 1.1.3. Settings revision 9. Handset 5. Redline Audio and both VISE routes share settings. No global shortcuts.
+-- Redline Suite 1.1.4. Settings revision 12. Handset 5. Redline Audio and both VISE routes share settings. No global shortcuts.
 local bus,db=vise.events,vise.storage
 if not (bus and bus.on and bus.emit) then
     vise.log("[Redline] Event bus unavailable. Component defaults active.")
@@ -152,8 +152,9 @@ local styleRows={
     {"Nitrous effects",{"Off", "On"},"Requires fitted NOS. Follows burble and flame switches."},
     {"Room reflections",{"Off", "On"},"Engine reflections in covered spaces. Changes apply on resume."},
     {"Add-on matching",{"Off", "On"},"Only exact known aliases. Unknown vehicles keep original audio."},
+    {"Pipe warm-up",{"Normal","Gradual","Slow"},"Heat gain at 100%, 75% or 50%. Cooling stays the same."},
 }
-local styleKey,standard="redline.style.v1","000011000111"
+local styleKey,standard="redline.style.v1","0000110001110"
 local style,styleSave=standard,false
 local function setStyle(edit,opening)
     if type(edit)~="string" or #edit~=#styleRows then return end
@@ -170,12 +171,20 @@ local function setStyle(edit,opening)
     if not opening then styleSave,send,changed=true,true,true end
 end
 local loadedStyle,priorStyle=pcall(function()return db.get(styleKey)end)
-if loadedStyle then setStyle(priorStyle,true) end
+if loadedStyle and type(priorStyle)=="string" and #priorStyle==12 then
+    setStyle(priorStyle.."0",true)
+end
+do
+    local ok,h=pcall(function()return db.get("redline.warmup.v1")end)
+    if ok and (h=="1" or h=="2") then setStyle(style:sub(1,12)..h,true) end
+end
 local function styleLabel(i)
     local row=styleRows[i]
     return row[1].." - "..row[2][tonumber(style:sub(i,i))+1]
 end
-bus.on("redline.editstyle",function(edit)setStyle(edit,false)end)
+bus.on("redline.editstyle",function(edit)
+    if type(edit)=="string" and #edit==12 then setStyle(edit..".",false) end
+end)
 local fireKey="redline.contact.v1"
 local readFire,storedFire=pcall(function()return db.get(fireKey) end)
 local contact,saveContact=readFire and storedFire=="1",false
@@ -192,7 +201,8 @@ local function publish(bits,reset)
         effective=effective:sub(1,6).."0"..effective:sub(8)
     end
     if effective:sub(6,6)=="0" then effective=effective:sub(1,6).."0"..effective:sub(8) end
-    bus.emit("redline.style",effective)
+    bus.emit("redline.style",effective:sub(1,12))
+    pcall(bus.emit,"redline.heat","H"..(reset and "0" or style:sub(13)))
     bus.emit("redline.contact",not reset and master and contact and not sharing() and selected=="3"
         and bits:sub(3,3)=="1" and bits:sub(17,17)=="1" and "1" or "0")
     local v=reset and normal or mix
@@ -256,69 +266,80 @@ end)
 
 -- The VISE library aggregates other add-ons and routes by unique menu id.
 -- Only publish the visible Redline rows. VISE combines all scripts into
--- one bounded document. Keep all 43 original callbacks and setting IDs.
-local compact,showRows=false,nil
+-- one bounded document. Keep all original callbacks and setting IDs.
+local fitRows
     local groups={
         {"Audio levels","level","mix3","mix4","mix5","mix6","mix7","mix8"},
         {"Engine and shifts","option6","option7","option8","option5","style4","style11","option9","option18"},
         {"Pops and exhaust","option1","option2","option15","option16","option13","option4"},
-        {"Flames and heat","option3","option17","mix1","mix2","style2","style3","flamecontact","style10"},
+        {"Flames and heat","option3","option17","mix1","mix2","style13","style2","style3","flamecontact","style10"},
         {"Turbo and supercharger","option10","option11","option14","option12"},
         {"Street reactions","style5","style8","style9","style6","style7"},
         {"Compatibility and reset","style12","compat","reset"},
     }
-local function organize(p)
+local function organize(p,shared)
     if type(p._items)~="table" or type(p._items_by_id)~="table" then return end
     local all=p._items_by_id
-    local home={"master","style1"}
-    local flat=table.clone(home)
-    local pos=1
-    for i,g in groups do
-        local key="section"..i
-        table.insert(home,key)
+    local flat={"master","style1"}
+    for _,g in groups do
         for j=2,#g do table.insert(flat,g[j]) end
-        p:add_action(key,g[1].."  >","Open Redline settings.",function() showRows(i) end)
     end
-    p:add_action("home","<  Redline Suite","Return to all sections.",function() showRows(0) end)
-    p:add_action("next","Next setting","Cycle through settings when VISE is nearly full.",function()
-        pos=pos%#flat+1
-        showRows(0)
-    end)
-    showRows=function(i)
-        local visible={}
-        if compact then
-            visible[1]=all.next
-            visible[2]=all[flat[pos]]
-            p:set_label("next","Next setting  ("..pos.."/"..#flat..")")
-        elseif i==0 then
-            for _,id in home do table.insert(visible,(assert(all[id]))) end
-        else
-            local g=groups[i]
-            p:set_label("home","<  Redline Suite  /  "..g[1])
-            visible[1]=all.home
-            for j=2,#g do table.insert(visible,(assert(all[g[j]]))) end
+    -- Estimate shared JSON values once, leaving every other page intact.
+    local room=1024-2
+    for _,peer in shared do
+        room-=5
+        if peer~=p and type(peer._items)=="table" then
+            for _,item in peer._items do room-=if item.kind=="toggle" then 6 else 5 end
         end
-        -- The dispatch index stays intact, including hidden rows for edits
-        -- from Pause and the quick menu. Never mutate the shared page list.
+    end
+    local sizes={#flat,8,4,2}
+    local tier,offset=1,0
+    local function render(delta)
+        local width=sizes[tier]
+        local pages=math.ceil(#flat/width)
+        local index=(math.floor(offset/width)+delta)%pages
+        offset=index*width
+        local visible={}
+        for j=offset+1,math.min(#flat,offset+width) do
+            table.insert(visible,(assert(all[flat[j]])))
+        end
+        if pages>1 then
+            if width>=4 then table.insert(visible,all.prev) end
+            p:set_label("next","Next page  ("..(index+1).."/"..pages..")")
+            table.insert(visible,all.next)
+        end
         p._items=visible
     end
-    showRows(0)
+    p:add_action("prev","Previous page","",function() render(-1) end)
+    p:add_action("next","Next page","",function() render(1) end)
+    fitRows=function()
+        if tier>=#sizes then return false end
+        tier+=1
+        if tier==2 then
+            p.description=""
+            for _,id in flat do all[id].description="" end
+        end
+        render(0)
+        return true
+    end
+    render(0)
+    while #p._items*6>room and fitRows() do end
 end
 local function syncPage()
-    if bridge:sync(true) then return true end
-    if showRows and not compact then
-        compact=true
-        showRows(0)
-        if bridge:sync(true) then
-            vise.log("[Redline] VISE Extensions compact mode (shared capacity)")
-            return true
-        end
-    end
+    repeat
+        if bridge:sync(true) then return true end
+    until not fitRows or not fitRows()
     return false
+end
+-- Load once at script initialization. Mount the complete page on tick one.
+local menuLib
+if vise.menu and vise.menu.sync and vise.menu.poll_cmd then
+    local ok,lib=pcall(require,"menu_bridge")
+    if ok then menuLib=lib end
 end
 local function extensions()
     if not (vise.menu and vise.menu.sync and vise.menu.poll_cmd) then return false end
-    local lib=require("menu_bridge")
+    local lib=menuLib or require("menu_bridge")
     local candidate=lib.new()
     if type(candidate._shared)~="table" then return false end
     local p=candidate:add_menu("ywsav.redline","Redline Suite","Engine, exhaust, rev matching and boost")
@@ -332,7 +353,7 @@ local function extensions()
     for i=1,8 do
         local id="mix"..i
         if i<=2 then
-            p:add_toggle(id,titles[i],"Requires Exhaust flames. Pops stay independent.",mix:sub(i,i)=="1",function(v) setMix(i,v and "1" or "0") end)
+            p:add_toggle(id,titles[i],if i==1 then "Hot tips glow briefly after flames. Pops stay independent." else "Requires Exhaust flames. Pops stay independent.",mix:sub(i,i)=="1",function(v) setMix(i,v and "1" or "0") end)
         else
             p:add_action(id,mixLabel(i),"Select to lower by 10%. Wraps to 100% after mute. Use VISE Plugins for sliders.",function()
                 setMix(i,string.format("%X",(tonumber(mix:sub(i,i),16)+10)%11))
@@ -356,19 +377,29 @@ local function extensions()
         p:set_toggle("master",true)
         for _,i in order do p:set_toggle("option"..i,enabled(i)) end
     end)
-    organize(p)
+    organize(p,candidate._shared)
     bridge,page=candidate,p
     return syncPage()
 end
 
+-- Retry only our original bridge. A refused sync can be transient even
+-- after startup. Never add another page or clear the shared menu list.
+local function retryPage()
+    failures=math.min(7,failures+1)
+    retry=if failures<=3 then failures else math.min(60,10*2^(failures-4))
+    if failures==1 then
+        vise.log("[Redline] VISE Extensions busy. Retrying the existing page.")
+    elseif failures==4 then
+        vise.log("[Redline] Extensions still pending. Retrying slowly. Use Pause > VISE Plugins > Redline Suite.")
+    end
+end
 local function mount()
     initialized=true
     local ok,result=pcall(extensions)
     if ok and result then
-        vise.log("[Redline] VISE Extensions & Custom Menus > Redline Suite")
+        vise.log("[Redline] VISE Extensions & Custom Menus > Redline Suite | rows="..#page._items)
     elseif bridge then
-        failures,retry=1,1
-        vise.log("[Redline] VISE Extensions busy. Retrying the existing page.")
+        retryPage()
     else
         vise.log("[Redline] Extensions unavailable. Keeping the pause link and saved choices.")
     end
@@ -410,8 +441,8 @@ local function poll(dt,isPaused)
         changed=false
     end
     if failures>0 or (cmd and cmd.menu_id==page.id) or bridge:is_dirty() then
-        assert(syncPage(),"extension sync failed")
-        if failures>0 then vise.log("[Redline] VISE Extensions & Custom Menus > Redline Suite") end
+        if not syncPage() then return false end
+        if failures>0 then vise.log("[Redline] VISE Extensions & Custom Menus > Redline Suite | rows="..#page._items) end
         failures=0
     end
 end
@@ -963,6 +994,38 @@ local function makeHandset()
 end
 local phoneTick,phoneUnload=makeHandset()
 
+-- RedlineMenu owns a native VISE page only after the two-way handshake.
+-- The existing setters remain the sole owners of validation and persistence.
+local nativePage,waitFrames=false,0
+local function snapshotMenu()
+    return (master and "1" or "0")..flags..mix..level..style..compat..(contact and "1" or "0")
+end
+local function fromMenu(msg)
+    if msg=="ready" and not initialized and waitFrames>0 then
+        nativePage,initialized,send=true,true,true
+        vise.log("[Redline] Native VISE Redline Suite ready | controls=44")
+        return
+    end
+    if not nativePage or type(msg)~="string" or #msg~=3 or not msg:match("^%d%d[0-9A]$") then return end
+    local id,v=tonumber(msg:sub(1,2)),msg:sub(3)
+    local n=tonumber(v,16)
+    if id<=18 then
+        if n<=1 then change(id,n==1) end
+    elseif id<=26 then
+        if id>=21 or n<=1 then setMix(id-18,v) end
+    elseif id==27 then setLevel(v)
+    elseif id<=40 then
+        local i=id-27
+        setStyle(style:sub(1,i-1)..v..style:sub(i+1),false)
+    elseif id==41 and n<=2 then setMode(n)
+    elseif id==42 and n<=1 then
+        contact,saveContact,send,changed=n==1,true,true,true
+    elseif id==43 and n==1 then restore() end
+end
+local subscribed,token=pcall(bus.on,"redline.scroll.edit",fromMenu)
+if subscribed and token~=false then waitFrames=12 end
+
+
 
 
 vise.on_tick(function(dt)
@@ -979,27 +1042,31 @@ vise.on_tick(function(dt)
         end
     end
     if tm then phoneEnd=tm() end
-    if not initialized then stage="mount";mount()
+    if not initialized and waitFrames>0 then
+        if waitFrames==12 or waitFrames==7 then pcall(bus.emit,"redline.scroll.state","P"..snapshotMenu()) end
+        waitFrames-=1
+        if waitFrames==0 and not initialized then
+            pcall(bus.emit,"redline.scroll.state","U")
+            stage="mount";mount()
+        end
+    elseif not initialized then stage="mount";mount()
     elseif bridge then
         if retry>0 then
             retry=math.max(0,retry-math.max(0,dt or 0))
-        elseif not pcall(poll,dt,suspended) then
-            failures+=1
-            retry=failures
-            if failures>=4 then
-                bridge=nil
-                vise.log("[Redline] Extensions unavailable. Use Pause > VISE Plugins > Redline Suite.")
-            end
+        else
+            local ok,result=pcall(poll,dt,suspended)
+            if not ok or result==false then retryPage() end
         end
     end
     if tm then panelEnd=tm() end
     if not send then reportTick();return end
     send=false
+    if nativePage then pcall(bus.emit,"redline.scroll.state","S"..snapshotMenu()) end
     announce()
     pcall(bus.emit,"redline.panel","C"..tostring(compat)..((detected or external) and "1" or "0"))
     pcall(bus.emit,"redline.panel","G"..level)
     pcall(bus.emit,"redline.panel","M"..mix)
-    pcall(bus.emit,"redline.panel","D"..style)
+    pcall(bus.emit,"redline.panel","D"..style:sub(1,12))
     pcall(bus.emit,"redline.panel",snapshot())
     local io=tm and tm()
     if saveContact then
@@ -1010,7 +1077,11 @@ vise.on_tick(function(dt)
     end
     if styleSave then
         styleSave=false
-        local success=pcall(function()assert(db.set(styleKey,style)~=false and db.get(styleKey)==style)end)
+        local success=pcall(function()
+            local core,h=style:sub(1,12),style:sub(13)
+            assert(db.set(styleKey,core)~=false and db.get(styleKey)==core)
+            assert(db.set("redline.warmup.v1",h)~=false and db.get("redline.warmup.v1")==h)
+        end)
         vise.log("[Redline] "..styleLabel(1).." "..style..(success and " saved" or " session only"))
     end
     local stored=true
@@ -1065,10 +1136,11 @@ vise.on_tick(function(dt)
     reportTick()
 end)
 vise.on_unload(function(reason)
+    pcall(bus.emit,"redline.scroll.state","U")
     if phoneUnload then pcall(phoneUnload) end
     pcall(bus.emit,"redline.panel","U")
     suspended=false
     announce()
     pcall(publish,defaults,true)
 end)
-vise.log("[Redline] Suite 1.1.3 ready (VISE + handset 5)")
+vise.log("[Redline] Suite 1.1.4 ready (VISE menu r12 + handset 5)")
